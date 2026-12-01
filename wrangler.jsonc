@@ -1,11 +1,11 @@
 {
   "name": "knockknock-test",
-  "main": "worker.mjs",
+  "main": "./party-page/worker.mjs",
   "compatibility_date": "2026-05-01",
   "workers_dev": true,
   "preview_urls": true,
   "assets": {
-    "directory": "./dist",
+    "directory": "./party-page/dist",
     "binding": "ASSETS",
     "html_handling": "none",
     "run_worker_first": ["/", "/api/*"]
