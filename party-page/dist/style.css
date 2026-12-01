@@ -1,0 +1,192 @@
+:root{--paper:#fffbee;--ink:#221e1b;--red:#e52236;--blue:#b5dbea;--blush:#ffc8df}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:var(--ink);background:var(--paper);font:18px/1.5 "Helvetica Neue",Arial,sans-serif}header{overflow:hidden;border-block:3px solid var(--ink);background:#fffdf5}.marquee,.run{display:flex;width:max-content}.marquee{animation:roll 44s linear infinite}.run span{display:flex;align-items:center;gap:.38em;padding-right:.4em;font:italic 1000 clamp(36px,4.1vw,70px)/1.22 "Arial Black",Arial,sans-serif;letter-spacing:-.075em;white-space:nowrap}.run b{color:var(--red);font:normal .73em/1 Georgia}@keyframes roll{to{transform:translateX(-50%)}}.hero{overflow:hidden;position:relative}.hero-inner,.story-inner,.bside{max-width:1460px;margin:auto}.hero-inner{display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:clamp(38px,5vw,85px) 6.4% clamp(45px,4.7vw,78px);gap:2%}.eyebrow,footer span{font:700 .8rem/1.5 "Courier New",monospace;letter-spacing:.11em;display:flex;gap:12px;align-items:center}.eyebrow{margin:0}.eyebrow .sparkle{color:var(--red);font:normal 1.3rem/1 Georgia,serif}h1,h2{font-family:Georgia,"Times New Roman",serif;letter-spacing:-.078em}h1{margin:25px 0 24px;font-weight:900;font-size:clamp(76px,7.9vw,133px);line-height:.88;transform:rotate(-2deg);transform-origin:left center;-webkit-text-stroke:.018em currentColor}h1>span{display:block;color:var(--red);font-style:italic;font-size:1.15em}.lede,.story p:not(.eyebrow),.bside p:not(.eyebrow){font-size:clamp(17px,1.4vw,22px);line-height:1.5;max-width:45ch}.lede{margin:0 0 26px}.ticket{background:var(--blush);border:2px solid;border-radius:5px;box-shadow:3px 4px var(--ink);color:var(--ink);display:inline-flex;text-decoration:none;align-items:stretch;transform:rotate(-2deg);font:900 14px/1.2 "Courier New",monospace;letter-spacing:.06em}.ticket span{padding:15px 19px}.ticket b{padding:12px 14px;border-left:2px dashed;display:grid;place-items:center}.ticket:hover,.ticket:focus-visible{transform:rotate(0deg) translateY(-2px)}.poster{position:relative;aspect-ratio:1.2;isolation:isolate}.oval{position:absolute;inset:13% 4% 7% 3%;background:var(--blue);border:2px solid;border-radius:50%;transform:rotate(-12deg);box-shadow:3px 5px var(--ink)}.oval:after{content:"";position:absolute;inset:7px;border:1px dashed #476d78;border-radius:50%}.cup{position:absolute;height:102%;width:95%;object-fit:contain;left:2%;top:-4%;filter:drop-shadow(1px 2px 0 var(--paper));animation:bop 2.7s ease-in-out infinite;transform-origin:50% 92%}@keyframes bop{0%,100%{transform:rotate(-5deg) translateY(0)}50%{transform:rotate(-2deg) translateY(-6px)}}.star,.note,.signature{position:absolute}.star{line-height:1;color:var(--blush);-webkit-text-stroke:1.5px var(--ink);font-size:clamp(35px,4vw,64px)}.s1{top:9%;left:5%;transform:rotate(-13deg)}.s2{bottom:13%;right:5%}.s3{top:3%;right:12%;font-size:28px;color:var(--red)}.s4{bottom:18%;left:-2%;font-size:36px}.note{font:900 clamp(26px,3.1vw,55px)/1 Georgia}.n1{top:18%;right:4%;transform:rotate(12deg)}.n2{bottom:26%;left:5%;transform:rotate(-16deg)}.signature{right:-1%;bottom:0;transform:rotate(-10deg);font:italic bold clamp(17px,1.65vw,27px)/1.2 "Brush Script MT",Georgia,serif;color:var(--red);border-bottom:2px solid}.checks{height:34px;background:repeating-conic-gradient(var(--red) 0 25%,var(--paper) 0 50%) 0 0/32px 32px;border-block:1px solid var(--red)}.story{background:var(--red);color:var(--paper);scroll-margin-top:0}.story-inner,.bside{display:grid;grid-template-columns:1fr 1fr;gap:5%;align-items:center;padding:65px 6.4%}.story .sparkle{color:var(--paper)}h2{font-size:clamp(52px,5.7vw,92px);line-height:.99;margin:12px 0 0}.bside{grid-template-columns:.7fr 1fr;padding-block:56px}footer{padding:20px 6.4%;display:flex;align-items:center;justify-content:space-between}footer strong{font:italic 1000 22px "Arial Black",Arial,sans-serif;letter-spacing:-.08em}footer b{color:var(--red)}@media(min-width:1600px){.hero-inner,.story-inner,.bside{padding-inline:75px}}@media(max-width:700px){.hero-inner{grid-template-columns:1fr;padding:34px 7% 24px}.intro{z-index:1}h1{font-size:clamp(70px,15vw,100px);margin:20px 0}.poster{width:min(100%,440px);margin:16px auto 0}.wide{display:none}.lede{margin-bottom:20px}.story-inner,.bside{grid-template-columns:1fr;gap:12px;padding:40px 7%}.story p,.bside p{margin:0}.bside h2{margin-bottom:15px}footer{align-items:flex-start;gap:12px;flex-wrap:wrap}.checks{height:26px;background-size:24px 24px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.marquee,.cup{animation:none}}
+
+.eyebrow, footer span {
+  font: italic 900 .92rem/1.35 "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: .035em;
+}
+.bside {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  gap: 8%;
+}
+.dance-floor {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 420px);
+  aspect-ratio: 1.2;
+  justify-self: center;
+  display: grid;
+  place-items: center;
+}
+.dance-floor::before {
+  content: "";
+  position: absolute;
+  inset: 14% 0 9%;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: repeating-conic-gradient(from -6deg at 50% 60%, #a3cbdc 0 12deg, #d9edf2 12deg 24deg);
+  box-shadow: 3px 4px var(--ink);
+  transform: rotate(-9deg);
+}
+.disco {
+  width: 92%;
+  height: 100%;
+  object-fit: contain;
+  position: relative;
+  animation: shuffle 3s ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+@keyframes shuffle {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg) translateY(-3px); }
+}
+.glint { position: absolute; z-index: 1; color: var(--red); line-height: 1; }
+.glint.first { top: 9%; right: 9%; font-size: 44px; }
+.glint.second { bottom: 8%; left: 10%; font-size: 30px; }
+@media (max-width: 700px) {
+  header { border-bottom-width: 4px; }
+  .hero-inner { gap: 0; }
+  .poster { margin-top: 24px; }
+  .bside { gap: 24px; }
+  .dance-floor { max-width: 320px; }
+  .story-inner { gap: 18px; }
+  footer span { font-size: .8rem; }
+}
+@media (max-width: 380px) {
+  h1 { font-size: 17vw; }
+  .signature { right: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .disco { animation: none; }
+}
+
+@font-face {font-family:"Bricolage Grotesque";src:url("assets/bricolage-regular.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+body {font-family:"Bricolage Grotesque","Trebuchet MS","Avenir Next",system-ui,sans-serif}
+.hero-inner {grid-template-areas:"intro art" "button art";row-gap:0}
+.intro {grid-area:intro;align-self:end}
+.poster {grid-area:art}
+.hero .ticket {grid-area:button;align-self:start;justify-self:start;font-size:1.05rem;border-width:3px;box-shadow:5px 6px var(--ink)}
+.hero h1 {font-size:clamp(58px,6.7vw,110px)}
+.ticket,.stamp {transition:transform .18s,box-shadow .18s}
+.stamp {display:inline-block;border:2px solid var(--ink);color:var(--ink);padding:.85em 1.3em;background:var(--blush);box-shadow:4px 5px var(--ink);font:900 1rem/1.25 "Courier New",monospace;text-decoration:none;cursor:pointer}
+.promoter-stamp {border-radius:50%;background:#ffc8e7;transform:rotate(-3deg);outline:1px dashed var(--ink);outline-offset:-6px;padding:1.1em 1.65em}
+.festival-stamp {background:var(--blush);border-radius:4px 16px 4px 16px;transform:rotate(2deg);border-inline:5px double}
+.venue-stamp {border-radius:20px 4px 18px 6px;background:#c7f5bc;transform:rotate(-2deg);border-bottom-width:4px}
+.ticket:hover,.stamp:hover,.ticket:focus-visible,.stamp:focus-visible {transform:translateY(-5px) rotate(1deg);box-shadow:6px 9px var(--ink)}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible {outline:3px solid #154fb4;outline-offset:3px}
+.story {background:#ce1937;color:var(--paper)}
+.story::before {
+  content:"";
+  display:block;
+  height:clamp(24px,3vw,48px);
+  background:repeating-conic-gradient(var(--red) 0 25%,var(--paper) 0 50%) 0 0 / clamp(24px,3vw,48px) 100%;
+}
+.story .story-inner {padding:clamp(32px,5vw,76px) 6.4%}
+.story .sparkle,.story em {color:var(--ink)}
+.feature {position:relative}
+.feature-inner {max-width:1460px;margin:auto;padding:clamp(52px,6vw,95px) 6.4%;display:grid;grid-template-columns:1fr 1fr;gap:7%;align-items:center}
+.feature p:not(.eyebrow),.sub-grid section p:not(.eyebrow) {max-width:46ch;font-size:clamp(17px,1.4vw,22px)}
+.festival {background:#202747;color:#fffbee}
+.festival h2 em,.event-title em {color:#ffb8cf}
+.flyer {color:var(--ink);margin:0;transform:rotate(-3deg);background:var(--paper);padding:12px;border:2px solid;box-shadow:6px 7px var(--ink)}
+.flyer img,.venue-art,.sub-art {display:block;width:100%;height:auto}
+.flyer figcaption {text-align:center;padding-top:8px;font:bold 1rem monospace;letter-spacing:.08em}
+.bill {display:grid;grid-template-columns:auto 1fr;gap:0 1em;border-top:1px solid}
+.bill dt,.bill dd {margin:0;padding:.38em 0;border-bottom:1px dotted #9195ad}
+.bill dt {font-weight:bold}
+.venues,.subpage.venues {background:#c7c0eb}
+.venue-art,.sub-art {max-height:420px;object-fit:contain}
+.subpage.promoters {background:#ffd5df}
+.sub-wrap {max-width:1300px;margin:auto;padding:25px 6% 65px}
+.back {color:var(--ink);font-weight:bold}
+.sub-grid {display:grid;grid-template-columns:1fr 1fr;gap:7%;align-items:start;margin-top:35px}
+.sub-grid h1 {font-size:clamp(56px,6vw,92px)}
+.sub-art {max-width:390px;margin:20px auto 0}
+form {border:2px solid;background:var(--paper);padding:clamp(20px,3vw,44px);border-radius:9px;box-shadow:5px 6px var(--ink)}
+form h2 {font-size:clamp(36px,3vw,54px);margin:0 0 24px}
+form label {display:block;font-weight:bold;margin:0 0 18px}
+input,textarea {display:block;width:100%;min-width:0;margin-top:5px;border:1.5px solid var(--ink);border-radius:5px;background:#fffdf8;padding:10px;font:inherit;color:inherit}
+form [role=status]:empty {display:none}
+@media(max-width:700px){
+.hero-inner {grid-template-areas:"intro" "art" "button";text-align:center;padding-bottom:45px}
+.intro .eyebrow {justify-content:center}
+.hero h1 {font-size:clamp(52px,11.8vw,80px);transform-origin:center}
+.hero .lede {margin:0 auto}
+.hero .ticket {justify-self:center;margin-top:28px}
+.feature-inner,.sub-grid {grid-template-columns:1fr;gap:32px}
+.feature-inner {padding-inline:7%}
+.flyer {max-width:430px;justify-self:center}
+.story .stamp {margin-top:16px}
+.story p+p {margin-top:12px}
+.sub-art {max-height:240px}
+}
+@media(prefers-reduced-motion:reduce){.ticket,.stamp{transition:none}}
+form .promoter-stamp {background:#ff9ac3;border-radius:7px 22px 7px 22px;transform:rotate(-1deg)}
+form .venue-stamp {border:3px double var(--ink);border-radius:999px;background:#cde9ed}
+form button:disabled {cursor:wait}
+.story-inner,.bside,.venues .feature-inner {padding-block:clamp(82px,7vw,125px)}
+.events-heading {display:flex;align-items:center;justify-content:center;gap:clamp(.6rem,2vw,2rem);padding:clamp(40px,6vw,90px) 6% 0}
+.events-heading h2 {margin:0;text-align:center;text-transform:uppercase;font:italic 1000 clamp(2rem,5.9vw,6rem)/.93 "Arial Black","Bricolage Grotesque",sans-serif;letter-spacing:-.055em}
+.events-heading::before,.events-heading::after {content:"";flex:0 1 5rem;min-width:14px;height:.7rem;border-block:3px solid #f49eba;transform:skewX(-24deg)}
+.event-title {font:900 clamp(48px,5vw,82px)/.96 Georgia,serif;letter-spacing:-.075em;margin:0}
+
+.festival .feature-inner {padding-block:clamp(35px,4vw,70px) clamp(80px,7vw,130px)}
+.venues .feature-inner .venue-stamp {font-size:clamp(1.2rem,2vw,2rem);padding:1em 1.35em;background:#fcd2e1;box-shadow:6px 7px var(--ink)}
+.sub-grid h1 em {color:#982044}
+.venues .sub-grid h1 em {color:#443077}
+.back {background:var(--paper);border-radius:6px 16px 6px 16px;outline:1px dashed currentColor;outline-offset:-6px;transform:rotate(-2deg);margin:8px 0}
+.back b {display:inline-block;padding-right:.65em;margin-right:.4em;border-right:2px dashed}
+form .promoter-stamp {display:inline-flex;align-items:center;gap:.65em;background:#711e53;color:#fff4fa;border:3px solid var(--ink);outline:2px dashed #ffacce;outline-offset:-7px;border-radius:34% 12px 36% 12px;padding:1em 1.5em;font-size:1.1rem;transform:rotate(-3deg)}
+form .promoter-stamp span {font-size:1.55em;color:#ffc3df}
+.stamp:is(:hover,:focus-visible),form .stamp:is(:hover,:focus-visible) {transform:translateY(-5px) rotate(1deg);box-shadow:6px 9px var(--ink)}
+
+.feature-inner > *, .hero-inner > *, .story-inner > *, .sub-grid > * {min-width:0}
+form .stamp {max-width:100%}
+textarea {resize:vertical}
+@media(max-width:700px){
+  .story-inner,.bside,.venues .feature-inner {padding-block:42px}
+  .hero-inner {padding-bottom:45px}
+  .feature-inner,.sub-grid {grid-template-columns:minmax(0,1fr)}
+  .events-heading h2 {font-size:clamp(1.7rem,7.7vw,3.25rem)}
+  .events-heading::before,.events-heading::after {flex-basis:clamp(14px,4vw,34px)}
+  .bill {grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr)}
+  .sub-grid h1 {font-size:clamp(43px,11vw,70px)}
+  .sub-grid h2 {font-size:clamp(30px,8vw,44px)}
+  .sub-grid {gap:24px}
+  .flyer {width:min(96%,430px)}
+}
+@media(max-width:350px){
+  .hero h1 {font-size:clamp(40px,14vw,49px)}
+  .stamp,form .promoter-stamp {padding-inline:1em}
+  .back {font-size:.9rem}
+  .sub-wrap {padding-inline:5%}
+  form {padding:16px}
+}
+
+@media (max-width:700px), (max-height:550px) and (max-width:940px) {
+  .hero-inner {display:flex;flex-direction:column;align-items:center;gap:0;padding:32px 6% 46px}
+  .hero .intro {width:100%;align-self:center;text-align:center}
+  .intro .eyebrow {justify-content:center}
+  .hero h1 {margin:18px auto;transform:none;text-align:center;font-size:clamp(2.5rem,13vw,5rem);line-height:.96;letter-spacing:-.065em}
+  .hero .lede {max-width:34ch;margin:0 auto;text-wrap:pretty}
+  .hero .poster {width:min(82%,340px);margin:24px auto 0}
+  .hero .ticket {align-self:center;display:flex;width:min(100%,17rem);min-height:54px;margin:44px auto 0;transform:none;border-radius:8px}
+  .hero .ticket span {flex:1;display:grid;place-items:center;padding:12px 6px}
+  .hero .ticket b {width:3rem;padding:0}
+  .story .promoter-stamp {display:flex;align-items:center;justify-content:center;width:min(100%,19rem);min-height:56px;margin:24px auto 4px;padding:12px 16px;background:#ffe0ef;color:#221e1b;border:3px solid;border-radius:10px;outline:1px dashed currentColor;outline-offset:-7px;box-shadow:4px 5px #221e1b;transform:none;text-decoration:none;font:900 1.1rem/1.2 "Bricolage Grotesque",sans-serif}
+  .story .promoter-stamp::before {content:"★";margin-right:.6em}
+  .story .promoter-stamp:focus-visible {outline:3px solid white;outline-offset:3px}
+  .hero .ticket:active,.story .promoter-stamp:active {transform:translateY(2px);box-shadow:2px 3px var(--ink)}
+}
+@media (max-width:700px) {
+  .story .story-inner,.bside,.feature-inner {padding-inline:clamp(16px,6vw,36px)}
+  .festival .feature-inner {padding-bottom:48px}
+  .bill dt,.bill dd {padding-block:.6em}
+  .feature-inner .stamp {display:table;margin:24px auto 6px;text-align:center}
+  .sub-grid section h1 {transform:none;line-height:1}
+  .sub-grid section .sub-art {max-height:180px}
+  .sub-grid form {padding:clamp(16px,5vw,28px)}
+  .sub-grid form button {display:flex;justify-content:center;align-items:center;margin:24px auto 0}
+  footer {gap:6px 16px}
+}

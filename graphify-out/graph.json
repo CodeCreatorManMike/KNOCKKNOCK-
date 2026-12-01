@@ -1,0 +1,132 @@
+{
+  "directed": false,
+  "multigraph": false,
+  "graph": {},
+  "nodes": [
+    {
+      "label": "serve.py",
+      "file_type": "code",
+      "source_file": "party-page/serve.py",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "party_page_serve",
+      "community": 1,
+      "norm_label": "serve.py"
+    },
+    {
+      "label": "Handler",
+      "file_type": "code",
+      "source_file": "party-page/serve.py",
+      "source_location": "L22",
+      "_origin": "ast",
+      "id": "party_page_serve_handler",
+      "community": 0,
+      "norm_label": "handler"
+    },
+    {
+      "label": "SimpleHTTPRequestHandler",
+      "file_type": "code",
+      "source_file": "",
+      "source_location": "",
+      "_origin": "ast",
+      "id": "simplehttprequesthandler",
+      "community": 0,
+      "norm_label": "simplehttprequesthandler"
+    },
+    {
+      "label": ".reply()",
+      "file_type": "code",
+      "source_file": "party-page/serve.py",
+      "source_location": "L23",
+      "_origin": "ast",
+      "id": "party_page_serve_handler_reply",
+      "community": 0,
+      "norm_label": ".reply()"
+    },
+    {
+      "label": ".do_POST()",
+      "file_type": "code",
+      "source_file": "party-page/serve.py",
+      "source_location": "L32",
+      "_origin": "ast",
+      "id": "party_page_serve_handler_do_post",
+      "community": 0,
+      "norm_label": ".do_post()"
+    },
+    {
+      "label": "Serve the local preview and store form entries outside the public directory.",
+      "file_type": "rationale",
+      "source_file": "party-page/serve.py",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "party_page_serve_rationale_1",
+      "community": 1,
+      "norm_label": "serve the local preview and store form entries outside the public directory."
+    }
+  ],
+  "links": [
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "party-page/serve.py",
+      "source_location": "L22",
+      "weight": 1.0,
+      "source": "party_page_serve",
+      "target": "party_page_serve_handler",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "party-page/serve.py",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "party_page_serve_rationale_1",
+      "target": "party_page_serve",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "party-page/serve.py",
+      "source_location": "L32",
+      "weight": 1.0,
+      "source": "party_page_serve_handler",
+      "target": "party_page_serve_handler_do_post",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "party-page/serve.py",
+      "source_location": "L23",
+      "weight": 1.0,
+      "source": "party_page_serve_handler",
+      "target": "party_page_serve_handler_reply",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "inherits",
+      "confidence": "EXTRACTED",
+      "source_file": "party-page/serve.py",
+      "source_location": "L22",
+      "weight": 1.0,
+      "source": "party_page_serve_handler",
+      "target": "simplehttprequesthandler",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "party-page/serve.py",
+      "source_location": "L35",
+      "weight": 1.0,
+      "source": "party_page_serve_handler_do_post",
+      "target": "party_page_serve_handler_reply",
+      "confidence_score": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "built_at_commit": "268d23787bb7823aec47f33ba0c44a3d3b6744f1"
+}
