@@ -1,16 +1,16 @@
-# Graph Report - KNOCK KNOCK  (2026-12-01)
+# Graph Report - KNOCK KNOCK  (2026-12-02)
 
 ## Corpus Check
-- 7 files · ~1,322,330 words
+- 7 files · ~1,322,785 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 32 nodes · 38 edges · 5 communities (4 shown, 1 thin omitted)
+- 33 nodes · 39 edges · 5 communities (4 shown, 1 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 2 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `cca843cc`
+- Built from commit: `5bf87f29`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -57,11 +57,11 @@ Cohesion: 0.29
 Nodes (5): __Facade_ScheduledController__, wrapExportedHandler(), wrapWorkerEntrypoint(), __facade_register__(), wrapWorkerEntrypoint()
 
 ### Community 3 - "Community 3"
-Cohesion: 0.47
-Nodes (5): fetch(), formFields, londonClock, readForm(), reply()
+Cohesion: 0.38
+Nodes (6): fetch(), formFields, londonClock, readForm(), reply(), surveyFields
 
 ## Knowledge Gaps
-- **3 isolated node(s):** `__INTERNAL_WRANGLER_MIDDLEWARE__`, `formFields`, `londonClock`
+- **4 isolated node(s):** `__INTERNAL_WRANGLER_MIDDLEWARE__`, `formFields`, `surveyFields`, `londonClock`
   These have ≤1 connection - possible missing edges or undocumented components.
 - **1 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -69,8 +69,8 @@ Nodes (5): fetch(), formFields, londonClock, readForm(), reply()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `__facade_register__()` connect `Community 2` to `Community 1`?**
-  _High betweenness centrality (0.144) - this node is a cross-community bridge._
+  _High betweenness centrality (0.135) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `__facade_register__()` (e.g. with `wrapExportedHandler()` and `wrapWorkerEntrypoint()`) actually correct?**
   _`__facade_register__()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `__INTERNAL_WRANGLER_MIDDLEWARE__`, `Serve the local preview and store form entries outside the public directory.`, `formFields` to the rest of the system?**
-  _4 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _5 weakly-connected nodes found - possible documentation gaps or missing edges._

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en-GB"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fffbee">
+<title>Oxford Fridays ★ | Knock Knock</title>
+<link rel="icon" href="assets/cup.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="survey.css">
+</head><body class="survey">
+<header aria-label="Knock Knock"><div class="marquee" aria-hidden="true"><div class="run"><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span></div><div class="run"><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span></div></div></header>
+<main>
+<p class="name">Oxford <em>Fridays</em> <b aria-hidden="true">★</b></p>
+<p id="intro">Quick one from Knock Knock. We’re asking Oxford students about Friday nights and sharing the results with local venues. Six taps. No name needed.</p>
+<section id="card" hidden>
+<nav><button id="back" type="button">‹ Back</button><span id="step"></span></nav>
+<progress id="progress" max="6" aria-label="Survey progress"></progress>
+<h1 id="question" tabindex="-1"></h1>
+<p id="hint"></p><div id="choices" role="group" aria-labelledby="question"></div>
+<label id="comment" hidden><span></span><textarea maxlength="300" rows="2"></textarea></label>
+<button id="next" hidden></button>
+</section>
+<p id="status" role="status">Loading questions…</p>
+<noscript>Enable JavaScript to answer this survey.</noscript>
+</main><script type="module" src="survey.js"></script></body></html>

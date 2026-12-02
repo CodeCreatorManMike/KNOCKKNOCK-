@@ -1,7 +1,15 @@
+import survey from "./dist/survey.json" with { type: "json" };
 const formFields = new Map([
   ["/api/promoters", { name: 100, email: 254, instagram: 120, snapchat: 120, pitch: 2000 }],
   ["/api/venues", { name: 100, email: 254, mobile: 24, notes: 2000, venue: 160, date: 10, time: 5 }],
 ]);
+
+const surveyFields = {};
+for (const q of survey) {
+  surveyFields[q.id] = 120;
+  if (q.other) surveyFields[q.id + "_note"] = 300;
+}
+formFields.set("/api/survey", surveyFields);
 
 function reply(status, message) {
   return Response.json({ message }, { status, headers: { "Cache-Control": "no-store" } });
@@ -52,14 +60,19 @@ export default {
       if (form.size > Object.keys(fields).length) return reply(400, "Check the fields and try again.");
       for (const [key, max] of Object.entries(fields)) {
         const value = (form.get(key) ?? "").trim();
-        if ((!value && key !== "notes") || [...value].length > max)
+        if ((!value && key !== "notes" && !key.endsWith("_note")) || [...value].length > max)
           return reply(400, "Check the fields and try again.");
         entry[key] = value;
       }
     } catch {
       return reply(400, "Check the fields and try again.");
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(entry.email))
+    if (url.pathname === "/api/survey") {
+      for (const q of survey) {
+        if (!q.choices.includes(entry[q.id]) || (entry[q.id + "_note"] && entry[q.id] !== q.other))
+          return reply(400, "Check the fields and try again.");
+      }
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(entry.email))
       return reply(400, "Please enter a valid email address.");
     if (entry.date) {
       if (!/^(?:0|\+44)7[1-57-9][0-9]{8}$/.test(entry.mobile.replace(/\s/g, "")))
@@ -79,6 +92,7 @@ export default {
     } catch {
       return reply(503, "Couldn’t save your entry. Please try again.");
     }
+    if (url.pathname === "/api/survey") return reply(201, "Thanks for your answers.");
     return reply(201, entry.date
       ? "Your meeting request is saved. Your preferred time is awaiting confirmation."
       : "Thanks! Your promoter application is saved for the team.");

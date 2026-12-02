@@ -1,0 +1,8 @@
+[
+  {"id":"university","title":"Where do you study?","choices":["Oxford Brookes","University of Oxford","Somewhere else"]},
+  {"id":"frequency","title":"How often do you go out in Oxford on a Friday night?","hint":"Think of a typical month in term time. Count bars, pubs, clubs and music events.","choices":["Every Friday","Most Fridays","About twice a month","About once a month","Less than once a month","Never"]},
+  {"id":"reason","title":"When you skip a Friday night out, what’s the main reason?","choices":["Too expensive","My mates aren’t going","Nothing I’m into","Work or study","Getting home","I’d rather stay in","I usually go out","None of the above"],"other":"None of the above","note":"Tell us more (optional)"},
+  {"id":"venue","title":"If you went out this Friday, where would you pick?","choices":["Cafe Baba","The Baron","The Bullingdon","Somewhere else in Oxford","I’m not sure","I’d skip it"]},
+  {"id":"price","title":"What’s the most you’d pay for entry to a Friday night you liked?","choices":["Free entry only","Up to £5","Up to £8","Up to £12","More than £12","I wouldn’t go"]},
+  {"id":"change","title":"What one change would most improve Oxford Friday nights for you?","choices":["Cheaper entry","Cheaper drinks","Better music","More themed nights","More space to sit and talk","A safer journey home","Something else","Happy as they are"],"other":"Something else","note":"What would you change? (optional)"}
+]
