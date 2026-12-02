@@ -1,5 +1,5 @@
 {
-  "name": "knockknock-test",
+  "name": "knockknock",
   "main": "./party-page/worker.mjs",
   "compatibility_date": "2026-05-01",
   "workers_dev": true,
