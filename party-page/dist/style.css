@@ -89,7 +89,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible 
 .feature p:not(.eyebrow),.sub-grid section p:not(.eyebrow) {max-width:46ch;font-size:clamp(17px,1.4vw,22px)}
 .festival {background:#202747;color:#fffbee}
 .festival h2 em,.event-title em {color:#ffb8cf}
-.flyer {color:var(--ink);margin:0;transform:rotate(-3deg);background:var(--paper);padding:12px;border:2px solid;box-shadow:6px 7px var(--ink)}
+.flyer {width:min(100%,430px);justify-self:center;color:var(--ink);margin:0;background:var(--paper);border:2px solid;box-shadow:6px 7px var(--ink)}
 .flyer img,.venue-art,.sub-art {display:block;width:100%;height:auto}
 .flyer figcaption {text-align:center;padding-top:8px;font:bold 1rem monospace;letter-spacing:.08em}
 .bill {display:grid;grid-template-columns:auto 1fr;gap:0 1em;border-top:1px solid}
