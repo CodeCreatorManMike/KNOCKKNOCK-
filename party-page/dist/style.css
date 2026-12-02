@@ -190,3 +190,9 @@ textarea {resize:vertical}
   .sub-grid form button {display:flex;justify-content:center;align-items:center;margin:24px auto 0}
   footer {gap:6px 16px}
 }
+
+.survey-invite {text-align:center;padding:clamp(44px,7vw,96px) 6%;background:var(--paper)}
+.survey-invite .eyebrow {justify-content:center}
+.survey-invite p:not(.eyebrow) {max-width:38ch;margin:18px auto 26px;text-wrap:pretty}
+.survey-ticket {display:inline-flex;align-items:center;gap:1em;background:#ffd1e1;border-radius:5px 18px;transform:rotate(-2deg)}
+.survey-ticket b {color:#b61331;border-left:2px dashed var(--ink);padding-left:1em}

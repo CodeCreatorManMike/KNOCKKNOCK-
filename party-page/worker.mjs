@@ -1,3 +1,4 @@
+import { runScheduled } from "./notifications.mjs";
 import survey from "./dist/survey.json" with { type: "json" };
 const formFields = new Map([
   ["/api/promoters", { name: 100, email: 254, instagram: 120, snapchat: 120, pitch: 2000 }],
@@ -40,6 +41,7 @@ const londonClock = new Intl.DateTimeFormat("sv-SE", {
 });
 
 export default {
+  scheduled: runScheduled,
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method !== "POST") {

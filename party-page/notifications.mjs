@@ -1,0 +1,106 @@
+// All mail is addressed to the team. Form values appear only in message bodies.
+const TEAM = "knockknockox@gmail.com";
+const GOOGLE = "https://www.googleapis.com";
+const WEEKLY = "0 9 * * MON";
+
+async function accessToken(env) {
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    body: new URLSearchParams({
+      client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET,
+      refresh_token: env.GOOGLE_REFRESH_TOKEN, grant_type: "refresh_token",
+    }),
+  });
+  if (!response.ok) throw new Error("Google authorisation failed: " + response.status);
+  return (await response.json()).access_token;
+}
+
+async function google(token, path, options = {}) {
+  const response = await fetch(GOOGLE + path, {
+    ...options, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+  });
+  if (!response.ok) throw new Error("Google API request failed: " + response.status);
+  return response.json();
+}
+
+function base64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 8192)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(binary);
+}
+
+async function mail(token, subject, text, attachment) {
+  const boundary = "knockknock-" + crypto.randomUUID();
+  const lines = ["From: " + TEAM, "To: " + TEAM, "Subject: " + subject, "MIME-Version: 1.0",
+    'Content-Type: multipart/mixed; boundary="' + boundary + '"', "", "--" + boundary,
+    "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "", base64(text)];
+  if (attachment) lines.push("--" + boundary, "Content-Type: application/json",
+    'Content-Disposition: attachment; filename="knock-knock-entries.json"',
+    "Content-Transfer-Encoding: base64", "", base64(attachment).match(/.{1,76}/g).join("\r\n"));
+  lines.push("--" + boundary + "--");
+  const raw = base64(lines.join("\r\n")).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  await google(token, "/gmail/v1/users/me/messages/send", {method:"POST", body:JSON.stringify({raw})});
+}
+
+async function meeting(token, row, data) {
+  // Stable Calendar ID makes retrying a partially delivered submission safe.
+  const id = "cc" + row.id.toString(16).padStart(12,"0");
+  const path = "/calendar/v3/calendars/" + encodeURIComponent(TEAM) + "/events";
+  const found = await fetch(GOOGLE + path + "/" + id, {headers:{Authorization:"Bearer " + token}});
+  if (found.ok) return "A calendar hold already exists.";
+  if (found.status !== 404) throw new Error("Calendar lookup failed: " + found.status);
+  const wall = data.date + "T" + data.time + ":00";
+  const guess = new Date(wall + "Z");
+  const uk = new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",timeZoneName:"shortOffset"}).formatToParts(guess);
+  const summer = uk.some(p => p.type === "timeZoneName" && p.value === "GMT+1");
+  const start = new Date(guess.getTime() - (summer ? 3600000 : 0));
+  const roundTrip = new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/London",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(start);
+  if (roundTrip !== wall.slice(0,16).replace("T"," ") || start <= new Date())
+    return "Please arrange a new meeting time.";
+  const end = new Date(start.getTime()+1800000);
+  const times = {timeMin:start.toISOString(),timeMax:end.toISOString()};
+  const availability = await google(token,"/calendar/v3/freeBusy",{method:"POST",body:JSON.stringify({...times,items:[{id:TEAM}]})});
+  const calendar = availability.calendars[TEAM];
+  if (!calendar || calendar.errors?.length) throw new Error("Calendar availability unavailable");
+  if (calendar.busy.length) return "The requested time is busy. Please arrange another time.";
+  await google(token,path,{method:"POST",body:JSON.stringify({id,summary:"Venue chat request — "+data.venue,
+    description:"Pending team confirmation.\n"+data.name+"\n"+data.email+"\n"+data.mobile+"\n"+data.notes,
+    status:"tentative",visibility:"private",start:{dateTime:times.timeMin},end:{dateTime:times.timeMax}})});
+  return "A private 30-minute hold is on the calendar. Please confirm with the venue.";
+}
+
+export async function runScheduled(event, env) {
+  if (!env.GOOGLE_REFRESH_TOKEN || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return;
+  const db = env.DB;
+  await db.exec("CREATE TABLE IF NOT EXISTS delivery (key TEXT PRIMARY KEY, state TEXT, started INTEGER)");
+  await db.exec("CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY, kind TEXT, received TEXT, details TEXT)");
+  const weekly = event.cron === WEEKLY;
+  const day = new Date(event.scheduledTime).toISOString().slice(0,10);
+  const key = weekly ? "export-" + day : "notifications";
+  // One processor at a time; a crashed job releases its lease after 15 minutes.
+  const lock = await db.prepare("INSERT INTO delivery VALUES (?, 'running', unixepoch()) ON CONFLICT(key) DO UPDATE SET state='running',started=unixepoch() WHERE state='idle' OR (state='running' AND started<unixepoch()-900)").bind(key).run();
+  if (!lock.meta.changes) return;
+  try {
+    if (weekly) {
+      const {results} = await db.prepare("SELECT * FROM entries ORDER BY id").all();
+      const attachment = JSON.stringify(results.map(row=>({...row,details:JSON.parse(row.details)})));
+      await mail(await accessToken(env),"Knock Knock weekly database export "+day,results.length+" saved submissions attached.",attachment);
+      await db.prepare("UPDATE delivery SET state='done' WHERE key=?").bind(key).run();
+    } else {
+      const {results} = await db.prepare("SELECT * FROM entries WHERE NOT EXISTS (SELECT 1 FROM delivery WHERE key='entry-' || entries.id AND state='done') ORDER BY id LIMIT 10").all();
+      if (!results.length) return;
+      const token = await accessToken(env);
+      for (const row of results) {
+        const data = JSON.parse(row.details);
+        const status = row.kind === "venues" ? await meeting(token,row,data) : "";
+        const body = Object.entries(data).map(([k,v])=>k+": "+v).join("\n");
+        await mail(token,"Knock Knock "+row.kind+" submission #"+row.id,body+"\n\n"+status);
+        await db.prepare("INSERT OR REPLACE INTO delivery VALUES (?, 'done', unixepoch())").bind("entry-"+row.id).run();
+      }
+    }
+  } finally {
+    await db.prepare("UPDATE delivery SET state='idle' WHERE key=? AND state='running'").bind(key).run();
+  }
+}

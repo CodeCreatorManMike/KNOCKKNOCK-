@@ -3,6 +3,7 @@
   "main": "./party-page/worker.mjs",
   "compatibility_date": "2026-05-01",
   "workers_dev": true,
+  "triggers": { "crons": ["*/5 * * * *", "0 9 * * MON"] },
   "preview_urls": true,
   "assets": {
     "directory": "./party-page/dist",
