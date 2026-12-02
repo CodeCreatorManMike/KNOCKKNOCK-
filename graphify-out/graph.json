@@ -462,6 +462,26 @@
       "id": "party_page_worker_fetch",
       "community": 3,
       "norm_label": "fetch()"
+    },
+    {
+      "label": "google-setup.md",
+      "file_type": "document",
+      "source_file": "party-page/google-setup.md",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "party_page_google_setup",
+      "community": 8,
+      "norm_label": "google-setup.md"
+    },
+    {
+      "label": "Google account setup",
+      "file_type": "document",
+      "source_file": "party-page/google-setup.md",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "party_page_google_setup_google_account_setup",
+      "community": 8,
+      "norm_label": "google account setup"
     }
   ],
   "links": [
@@ -553,9 +573,9 @@
       "source_file": "party-page/.wrangler/tmp/dev-YRCGEG/worker.js",
       "source_location": "L8",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "dev_yrcgeg_worker",
-      "target": "dev_yrcgeg_worker_accesstoken",
-      "confidence_score": 1.0
+      "target": "dev_yrcgeg_worker_accesstoken"
     },
     {
       "relation": "contains",
@@ -563,9 +583,9 @@
       "source_file": "party-page/.wrangler/tmp/dev-YRCGEG/worker.js",
       "source_location": "L31",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "dev_yrcgeg_worker",
-      "target": "dev_yrcgeg_worker_base64",
-      "confidence_score": 1.0
+      "target": "dev_yrcgeg_worker_base64"
     },
     {
       "relation": "contains",
@@ -623,9 +643,9 @@
       "source_file": "party-page/.wrangler/tmp/dev-YRCGEG/worker.js",
       "source_location": "L22",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "dev_yrcgeg_worker",
-      "target": "dev_yrcgeg_worker_google",
-      "confidence_score": 1.0
+      "target": "dev_yrcgeg_worker_google"
     },
     {
       "relation": "contains",
@@ -633,9 +653,9 @@
       "source_file": "party-page/.wrangler/tmp/dev-YRCGEG/worker.js",
       "source_location": "L39",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "dev_yrcgeg_worker",
-      "target": "dev_yrcgeg_worker_mail",
-      "confidence_score": 1.0
+      "target": "dev_yrcgeg_worker_mail"
     },
     {
       "relation": "contains",
@@ -643,9 +663,9 @@
       "source_file": "party-page/.wrangler/tmp/dev-YRCGEG/worker.js",
       "source_location": "L67",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "dev_yrcgeg_worker",
-      "target": "dev_yrcgeg_worker_meeting",
-      "confidence_score": 1.0
+      "target": "dev_yrcgeg_worker_meeting"
     },
     {
       "relation": "contains",
@@ -693,9 +713,9 @@
       "source_file": "party-page/.wrangler/tmp/dev-YRCGEG/worker.js",
       "source_location": "L99",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "dev_yrcgeg_worker",
-      "target": "dev_yrcgeg_worker_runscheduled",
-      "confidence_score": 1.0
+      "target": "dev_yrcgeg_worker_runscheduled"
     },
     {
       "relation": "contains",
@@ -724,9 +744,9 @@
       "source_file": "party-page/.wrangler/tmp/dev-YRCGEG/worker.js",
       "source_location": "L9",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "dev_yrcgeg_worker_accesstoken",
-      "target": "dev_yrcgeg_worker_fetch",
-      "confidence_score": 1.0
+      "target": "dev_yrcgeg_worker_fetch"
     },
     {
       "relation": "calls",
@@ -735,9 +755,9 @@
       "source_file": "party-page/.wrangler/tmp/dev-YRCGEG/worker.js",
       "source_location": "L113",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "dev_yrcgeg_worker_runscheduled",
-      "target": "dev_yrcgeg_worker_accesstoken",
-      "confidence_score": 1.0
+      "target": "dev_yrcgeg_worker_accesstoken"
     },
     {
       "relation": "calls",
@@ -746,9 +766,9 @@
       "source_file": "party-page/.wrangler/tmp/dev-YRCGEG/worker.js",
       "source_location": "L23",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "dev_yrcgeg_worker_google",
-      "target": "dev_yrcgeg_worker_fetch",
-      "confidence_score": 1.0
+      "target": "dev_yrcgeg_worker_fetch"
     },
     {
       "relation": "calls",
@@ -757,9 +777,9 @@
       "source_file": "party-page/.wrangler/tmp/dev-YRCGEG/worker.js",
       "source_location": "L64",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "dev_yrcgeg_worker_mail",
-      "target": "dev_yrcgeg_worker_google",
-      "confidence_score": 1.0
+      "target": "dev_yrcgeg_worker_google"
     },
     {
       "relation": "calls",
@@ -768,9 +788,9 @@
       "source_file": "party-page/.wrangler/tmp/dev-YRCGEG/worker.js",
       "source_location": "L83",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "dev_yrcgeg_worker_meeting",
-      "target": "dev_yrcgeg_worker_google",
-      "confidence_score": 1.0
+      "target": "dev_yrcgeg_worker_google"
     },
     {
       "relation": "calls",
@@ -779,9 +799,9 @@
       "source_file": "party-page/.wrangler/tmp/dev-YRCGEG/worker.js",
       "source_location": "L52",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "dev_yrcgeg_worker_mail",
-      "target": "dev_yrcgeg_worker_base64",
-      "confidence_score": 1.0
+      "target": "dev_yrcgeg_worker_base64"
     },
     {
       "relation": "calls",
@@ -790,9 +810,9 @@
       "source_file": "party-page/.wrangler/tmp/dev-YRCGEG/worker.js",
       "source_location": "L113",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "dev_yrcgeg_worker_runscheduled",
-      "target": "dev_yrcgeg_worker_mail",
-      "confidence_score": 1.0
+      "target": "dev_yrcgeg_worker_mail"
     },
     {
       "relation": "calls",
@@ -801,9 +821,9 @@
       "source_file": "party-page/.wrangler/tmp/dev-YRCGEG/worker.js",
       "source_location": "L70",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "dev_yrcgeg_worker_meeting",
-      "target": "dev_yrcgeg_worker_fetch",
-      "confidence_score": 1.0
+      "target": "dev_yrcgeg_worker_fetch"
     },
     {
       "relation": "calls",
@@ -812,9 +832,9 @@
       "source_file": "party-page/.wrangler/tmp/dev-YRCGEG/worker.js",
       "source_location": "L121",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "dev_yrcgeg_worker_runscheduled",
-      "target": "dev_yrcgeg_worker_meeting",
-      "confidence_score": 1.0
+      "target": "dev_yrcgeg_worker_meeting"
     },
     {
       "relation": "calls",
@@ -888,9 +908,9 @@
       "source_file": "party-page/notifications.mjs",
       "source_location": "L6",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "party_page_notifications",
-      "target": "party_page_notifications_accesstoken",
-      "confidence_score": 1.0
+      "target": "party_page_notifications_accesstoken"
     },
     {
       "relation": "contains",
@@ -898,9 +918,9 @@
       "source_file": "party-page/notifications.mjs",
       "source_location": "L26",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "party_page_notifications",
-      "target": "party_page_notifications_base64",
-      "confidence_score": 1.0
+      "target": "party_page_notifications_base64"
     },
     {
       "relation": "contains",
@@ -908,9 +928,9 @@
       "source_file": "party-page/notifications.mjs",
       "source_location": "L18",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "party_page_notifications",
-      "target": "party_page_notifications_google",
-      "confidence_score": 1.0
+      "target": "party_page_notifications_google"
     },
     {
       "relation": "contains",
@@ -918,9 +938,9 @@
       "source_file": "party-page/notifications.mjs",
       "source_location": "L34",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "party_page_notifications",
-      "target": "party_page_notifications_mail",
-      "confidence_score": 1.0
+      "target": "party_page_notifications_mail"
     },
     {
       "relation": "contains",
@@ -928,9 +948,9 @@
       "source_file": "party-page/notifications.mjs",
       "source_location": "L47",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "party_page_notifications",
-      "target": "party_page_notifications_meeting",
-      "confidence_score": 1.0
+      "target": "party_page_notifications_meeting"
     },
     {
       "relation": "contains",
@@ -938,9 +958,9 @@
       "source_file": "party-page/notifications.mjs",
       "source_location": "L74",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "party_page_notifications",
-      "target": "party_page_notifications_runscheduled",
-      "confidence_score": 1.0
+      "target": "party_page_notifications_runscheduled"
     },
     {
       "relation": "imports_from",
@@ -949,9 +969,9 @@
       "source_file": "party-page/worker.mjs",
       "source_location": "L1",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "party_page_worker",
-      "target": "party_page_notifications",
-      "confidence_score": 1.0
+      "target": "party_page_notifications"
     },
     {
       "relation": "calls",
@@ -960,9 +980,9 @@
       "source_file": "party-page/notifications.mjs",
       "source_location": "L89",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "party_page_notifications_runscheduled",
-      "target": "party_page_notifications_accesstoken",
-      "confidence_score": 1.0
+      "target": "party_page_notifications_accesstoken"
     },
     {
       "relation": "calls",
@@ -971,9 +991,9 @@
       "source_file": "party-page/notifications.mjs",
       "source_location": "L44",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "party_page_notifications_mail",
-      "target": "party_page_notifications_google",
-      "confidence_score": 1.0
+      "target": "party_page_notifications_google"
     },
     {
       "relation": "calls",
@@ -982,9 +1002,9 @@
       "source_file": "party-page/notifications.mjs",
       "source_location": "L64",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "party_page_notifications_meeting",
-      "target": "party_page_notifications_google",
-      "confidence_score": 1.0
+      "target": "party_page_notifications_google"
     },
     {
       "relation": "calls",
@@ -993,9 +1013,9 @@
       "source_file": "party-page/notifications.mjs",
       "source_location": "L38",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "party_page_notifications_mail",
-      "target": "party_page_notifications_base64",
-      "confidence_score": 1.0
+      "target": "party_page_notifications_base64"
     },
     {
       "relation": "calls",
@@ -1004,9 +1024,9 @@
       "source_file": "party-page/notifications.mjs",
       "source_location": "L89",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "party_page_notifications_runscheduled",
-      "target": "party_page_notifications_mail",
-      "confidence_score": 1.0
+      "target": "party_page_notifications_mail"
     },
     {
       "relation": "calls",
@@ -1015,9 +1035,9 @@
       "source_file": "party-page/notifications.mjs",
       "source_location": "L97",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "party_page_notifications_runscheduled",
-      "target": "party_page_notifications_meeting",
-      "confidence_score": 1.0
+      "target": "party_page_notifications_meeting"
     },
     {
       "relation": "imports",
@@ -1026,9 +1046,9 @@
       "source_file": "party-page/worker.mjs",
       "source_location": "L1",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "party_page_worker",
-      "target": "party_page_notifications_runscheduled",
-      "confidence_score": 1.0
+      "target": "party_page_notifications_runscheduled"
     },
     {
       "relation": "contains",
@@ -1172,8 +1192,18 @@
       "confidence_score": 1.0,
       "source": "party_page_worker_fetch",
       "target": "party_page_worker_readform"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "party-page/google-setup.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "party_page_google_setup",
+      "target": "party_page_google_setup_google_account_setup",
+      "confidence_score": 1.0
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "1ab1380ad17f0535800b15d496b0807c78b7d436"
+  "built_at_commit": "b8d22e17d09271212c235dc8c0eb6acd6a48a459"
 }
