@@ -196,3 +196,32 @@ textarea {resize:vertical}
 .survey-invite p:not(.eyebrow) {max-width:38ch;margin:18px auto 26px;text-wrap:pretty}
 .survey-ticket {display:inline-flex;align-items:center;gap:1em;background:#ffd1e1;border-radius:5px 18px;transform:rotate(-2deg)}
 .survey-ticket b {color:#b61331;border-left:2px dashed var(--ink);padding-left:1em}
+
+/* Footer and information pages */
+.site-footer {gap:24px;flex-wrap:wrap;border-top:2px solid var(--ink);background:var(--paper)}
+.footer-details {display:grid;gap:5px}
+.site-footer a,.policy a,.privacy-link a {color:inherit;text-underline-offset:3px}
+.site-footer nav {display:flex;flex-wrap:wrap;gap:12px 20px}
+.site-footer nav a,.footer-details a {font-size:.95rem;font-weight:700}
+.policy {max-width:860px;margin:auto;padding:clamp(30px,6vw,80px) clamp(20px,6vw,48px) 80px}
+.policy .eyebrow {margin-top:48px}
+.policy h1 {font-size:clamp(46px,9vw,80px);transform:none;line-height:1}
+.policy h2 {font-size:clamp(28px,4vw,38px);letter-spacing:-.045em;margin:38px 0 12px;line-height:1.1}
+.policy p {max-width:70ch;line-height:1.65}
+.privacy-link {font-size:.9rem;font-weight:400}
+@media(max-width:700px) {
+  .site-footer {display:grid;gap:18px;padding:28px 7%}
+  .site-footer nav {justify-content:flex-start}
+  .policy {padding-bottom:55px}
+}
+.cookie-settings {border:0;padding:0;background:none;color:inherit;text-decoration:underline;text-underline-offset:3px;font:700 .95rem "Bricolage Grotesque",sans-serif;cursor:pointer}
+.cookie-banner {position:fixed;z-index:1000;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:20px clamp(18px,5vw,65px) max(20px,env(safe-area-inset-bottom));background:var(--paper);border-top:3px solid var(--ink);box-shadow:0 -4px 0 var(--red)}
+.cookie-banner[hidden] {display:none}
+.cookie-banner h2 {font:900 1.2rem/1.2 "Bricolage Grotesque",sans-serif;letter-spacing:0;margin:0}
+.cookie-banner p {font-size:.95rem;line-height:1.4;margin:6px 0 0}
+.cookie-banner a {color:inherit;text-underline-offset:3px}
+.cookie-actions {display:flex;flex-wrap:wrap;gap:10px;flex-shrink:0}
+.cookie-actions button {min-height:44px;padding:10px 14px;border:2px solid var(--ink);border-radius:5px;background:var(--paper);color:var(--ink);font:700 .9rem "Bricolage Grotesque",sans-serif;cursor:pointer}
+.cookie-actions [data-accept] {background:var(--blush)}
+.cookie-actions button:focus-visible,.cookie-settings:focus-visible {outline:3px solid #275caa;outline-offset:3px}
+@media(max-width:700px) {.cookie-banner {display:grid;gap:14px}.cookie-actions {display:grid;grid-template-columns:1fr 1fr}.cookie-actions button {width:100%}}
