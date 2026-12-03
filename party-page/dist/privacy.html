@@ -1,5 +1,24 @@
 <!doctype html>
-<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fffbee"><title>Privacy notice | Knock Knock</title><link rel="icon" href="assets/cup.png"><link rel="stylesheet" href="style.css"></head><body>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fffbee"><title>Privacy notice | Knock Knock</title><link rel="icon" href="assets/favicon.png"><link rel="stylesheet" href="style.css?v=admit1"><script>
+(() => {
+  try { if (sessionStorage.getItem('kk-entered')) return; } catch {}
+  const root = document.documentElement;
+  root.classList.add('admitting');
+  const reveal = () => {
+    root.classList.remove('admitting');
+    try { sessionStorage.setItem('kk-entered', '1'); } catch {}
+  };
+  const deadline = setTimeout(reveal, 3000);
+  const minimum = new Promise(resolve => setTimeout(resolve, 1000));
+  document.addEventListener('DOMContentLoaded', async () => {
+    const art = document.querySelector('.cup, .sub-art');
+    await Promise.allSettled([minimum, document.fonts.ready, art?.decode()]);
+    clearTimeout(deadline);
+    reveal();
+  }, {once: true});
+})();
+</script>
+</head><body>
 <header aria-label="Knock Knock"><div class="marquee" aria-hidden="true"><div class="run"><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span></div><div class="run"><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span></div></div></header>
 <main class="policy"><a class="stamp back" href="./">★ Back to home</a><p class="eyebrow">KNOCK KNOCK</p><h1>Privacy notice</h1><p>Knock Knock is run by Michael Jones and Ivan Escandell Calvache. Contact us at Flat 2, Greensward House, Imperial Wharf, Fulham, SW6 2TG, or email <a href="mailto:knockknockox@gmail.com">knockknockox@gmail.com</a>.</p>
 <h2>Information you give us</h2><p>Our promoter application asks for your name, email, Instagram and Snapchat handles, and how you would promote a night. Our venue enquiry asks for your name, email, phone number, venue, preferred meeting time and any notes you choose to provide. We use these details to consider your application or respond to your enquiry and arrange a conversation.</p>

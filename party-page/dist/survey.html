@@ -2,12 +2,31 @@
 <html lang="en-GB"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fffbee">
 <title>Oxford Fridays ★ | Knock Knock</title>
-<link rel="icon" href="assets/cup.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="survey.css">
+<link rel="icon" href="assets/favicon.png"><link rel="stylesheet" href="style.css?v=admit1"><link rel="stylesheet" href="survey.css">
+<script>
+(() => {
+  try { if (sessionStorage.getItem('kk-entered')) return; } catch {}
+  const root = document.documentElement;
+  root.classList.add('admitting');
+  const reveal = () => {
+    root.classList.remove('admitting');
+    try { sessionStorage.setItem('kk-entered', '1'); } catch {}
+  };
+  const deadline = setTimeout(reveal, 3000);
+  const minimum = new Promise(resolve => setTimeout(resolve, 1000));
+  document.addEventListener('DOMContentLoaded', async () => {
+    const art = document.querySelector('.cup, .sub-art');
+    await Promise.allSettled([minimum, document.fonts.ready, art?.decode()]);
+    clearTimeout(deadline);
+    reveal();
+  }, {once: true});
+})();
+</script>
 </head><body class="survey">
 <header aria-label="Knock Knock"><div class="marquee" aria-hidden="true"><div class="run"><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span></div><div class="run"><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span></div></div></header>
 <main>
 <p class="name">Oxford <em>Fridays</em> <b aria-hidden="true">★</b></p>
-<p id="intro">Quick one from Knock Knock. We’re asking Oxford students about Friday nights and sharing the results with local venues. Six taps. No name needed.</p>
+<p id="intro">Quick one from Knock Knock. We’re asking Oxford students about Friday nights and sharing the results with local venues. Six questions. No name needed. <a href="privacy.html">Privacy notice</a>.</p>
 <section id="card" hidden>
 <nav><button id="back" type="button">‹ Back</button><span id="step"></span></nav>
 <progress id="progress" max="6" aria-label="Survey progress"></progress>
@@ -18,4 +37,4 @@
 </section>
 <p id="status" role="status">Loading questions…</p>
 <noscript>Enable JavaScript to answer this survey.</noscript>
-</main><footer><nav aria-label="Footer"><a href="privacy.html">Privacy</a><a href="cookies.html">Cookies</a><button type="button" class="cookie-settings" data-cookie-settings>Cookie settings</button><a href="mailto:knockknockox@gmail.com">Contact</a></nav></footer><script type="module" src="survey.js"></script><script src="consent.js" defer></script></body></html>
+</main><footer class="site-footer"><strong>KNOCK KNOCK <b>★</b></strong><div class="footer-details"><span>FRIDAY NIGHTS IN OXFORD</span><a href="mailto:knockknockox@gmail.com">knockknockox@gmail.com</a></div><div class="footer-social" aria-label="Follow Knock Knock"><a class="social-link" href="https://www.instagram.com/knockknockox/" target="_blank" rel="noopener noreferrer" aria-label="Instagram @knockknockox (opens in a new tab)"><span class="social-icon social-instagram" aria-hidden="true"><i class="camera-icon"></i></span></a><a class="social-link" href="https://www.tiktok.com/@knockknock.ox" target="_blank" rel="noopener noreferrer" aria-label="TikTok @knockknock.ox (opens in a new tab)"><span class="social-icon social-tiktok" aria-hidden="true"><i class="music-icon">♪</i></span></a><a class="social-link" href="https://www.youtube.com/@KNOCKKNOCK.OXFORD" target="_blank" rel="noopener noreferrer" aria-label="YouTube @KNOCKKNOCK.OXFORD (opens in a new tab)"><span class="social-icon social-youtube" aria-hidden="true"><i class="play-icon"></i></span></a></div><nav aria-label="Footer"><a href="privacy.html">Privacy</a><a href="cookies.html">Cookies</a><button type="button" class="cookie-settings" data-cookie-settings>Cookie settings</button><a href="mailto:knockknockox@gmail.com">Contact</a></nav></footer><script type="module" src="survey.js"></script><script src="consent.js" defer></script></body></html>

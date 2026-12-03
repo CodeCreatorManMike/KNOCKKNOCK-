@@ -225,3 +225,57 @@ textarea {resize:vertical}
 .cookie-actions [data-accept] {background:var(--blush)}
 .cookie-actions button:focus-visible,.cookie-settings:focus-visible {outline:3px solid #275caa;outline-offset:3px}
 @media(max-width:700px) {.cookie-banner {display:grid;gap:14px}.cookie-actions {display:grid;grid-template-columns:1fr 1fr}.cookie-actions button {width:100%}}
+
+/* Social links */
+.follow-us {background:#f7c7dc;padding:clamp(34px,5vw,64px) 6%;text-align:center}
+.follow-us h2 {margin:0 0 26px;font-size:clamp(38px,5vw,66px)}
+.follow-us h2 span {color:var(--red)}
+.follow-links,.footer-social {display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:14px}
+.social-link {display:inline-flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;transition:transform .18s ease}
+.social-link:hover,.social-link:focus-visible {transform:translateY(-4px) rotate(-2deg)}
+.social-link:focus-visible {outline:3px solid #275caa;outline-offset:5px;border-radius:8px}
+.social-icon {width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;border:2px solid var(--ink);box-shadow:3px 4px var(--ink);color:var(--ink)}
+.social-instagram {background:#fffbee;border-radius:13px;transform:rotate(-5deg)}
+.social-tiktok {background:#aed6e8;border-radius:50%;transform:rotate(5deg)}
+.social-youtube {background:#e52236;color:#fffbee;border-radius:8px 15px 8px 15px;transform:rotate(-4deg)}
+.camera-icon {width:23px;height:23px;border:2.5px solid currentColor;border-radius:7px;position:relative}
+.camera-icon:before {content:"";position:absolute;width:8px;height:8px;border:2px solid currentColor;border-radius:50%;left:5px;top:5px}
+.camera-icon:after {content:"";position:absolute;width:4px;height:4px;background:currentColor;border-radius:50%;right:3px;top:3px}
+.music-icon {font:900 30px/1 Georgia,serif;font-style:normal;transform:rotate(-8deg)}
+.play-icon {width:0;height:0;border-top:8px solid transparent;border-bottom:8px solid transparent;border-left:12px solid currentColor;margin-left:3px}
+.follow-links {gap:18px 24px}
+.follow-links .social-link {text-align:left;background:var(--paper);border:2px solid var(--ink);border-radius:9px;padding:10px 14px;box-shadow:4px 5px var(--ink)}
+.social-name {display:grid;gap:2px}
+.social-name strong {font-size:.95rem}
+.social-name small {font-size:.75rem;overflow-wrap:anywhere}
+.footer-social {justify-content:flex-start}
+.footer-social .social-icon {width:40px;height:40px;flex-basis:40px}
+@media(max-width:700px) {
+  .follow-links {display:grid;grid-template-columns:1fr;max-width:320px;margin:auto}
+  .follow-links .social-link {min-width:0}
+  .footer-social {gap:15px}
+}
+@media(prefers-reduced-motion:reduce) {.social-link {transition:none}}
+
+/* First arrival takes the form of a stamped admission ticket. */
+html.admitting body {visibility:hidden}
+html.admitting::before,html.admitting::after {position:fixed;z-index:2000;pointer-events:auto}
+html.admitting::before {
+  content:"";inset:0;background-color:var(--blue);
+  background-image:repeating-conic-gradient(#a8d1df 0 25%,transparent 0 50%);
+  background-size:42px 42px;
+}
+html.admitting::after {
+  content:"KNOCK KNOCK\A ★  ADMIT ONE  ★";white-space:pre;text-align:center;
+  left:50%;top:50%;padding:.65em 1em;border:3px solid var(--ink);border-radius:8px;
+  outline:2px dashed var(--red);outline-offset:-9px;background:var(--paper);
+  box-shadow:7px 8px var(--ink);color:var(--ink);
+  font:italic 900 clamp(22px,5vw,44px)/1.35 "Arial Black",Arial,sans-serif;
+  transform:translate(-50%,-50%) rotate(-5deg);animation:ticket-knock 1s ease-in-out infinite;
+}
+@keyframes ticket-knock {
+  20%,42% {transform:translate(-50%,-54%) rotate(-8deg)}
+  30%,52% {transform:translate(-50%,-50%) rotate(-4deg)}
+}
+@media(prefers-reduced-motion:reduce){html.admitting::after{animation:none}}
+@media(max-height:500px){.cookie-banner{max-height:90vh;overflow-y:auto}}
