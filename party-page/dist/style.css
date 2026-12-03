@@ -279,3 +279,52 @@ html.admitting::after {
 }
 @media(prefers-reduced-motion:reduce){html.admitting::after{animation:none}}
 @media(max-height:500px){.cookie-banner{max-height:90vh;overflow-y:auto}}
+
+/* A seven-inch single on a pink sleeve. */
+.admitting[data-intro="vinyl"]::before {
+  background:repeating-linear-gradient(135deg,#f8adca 0 2px,#ffc8df 2px 18px);
+}
+.admitting[data-intro="vinyl"]::after {
+  content:"KNOCK KNOCK\A 45 RPM";display:grid;place-content:center;
+  width:clamp(148px,42vmin,260px);aspect-ratio:1;box-sizing:border-box;
+  padding:0;border:3px solid #171424;border-radius:50%;outline:0;
+  background:
+    radial-gradient(circle,#201e2b 0 2%,transparent 2.3%),
+    radial-gradient(circle,#ffd458 0 32%,transparent 32.5%),
+    conic-gradient(from 25deg,transparent 14%,#d7d8ea66 21%,transparent 28% 64%,#d7d8ea66 71%,transparent 78%),
+    repeating-radial-gradient(circle,#191925 0 2px,#434051 3px,#191925 4px);
+  color:#221e1b;font:900 clamp(10px,2.2vmin,16px)/2.7 "Courier New",monospace;
+  letter-spacing:.03em;box-shadow:5px 8px #582d49;
+  transform:translate(-50%,-50%);animation:spin-single 2.4s linear infinite;
+}
+@keyframes spin-single {
+  from {transform:translate(-50%,-50%) rotate(-20deg)}
+  to {transform:translate(-50%,-50%) rotate(340deg)}
+}
+
+/* A red club door swings open on its left hinge. */
+.admitting[data-intro="door"]::before {
+  background:
+    radial-gradient(ellipse at center,#ffd866 0 16%,transparent 58%),
+    repeating-conic-gradient(from -8deg at center,#433254 0 12deg,#342840 12deg 24deg);
+}
+.admitting[data-intro="door"]::after {
+  content:"KNOCK\A KNOCK";display:grid;place-content:start center;
+  width:clamp(112px,28vmin,172px);aspect-ratio:3/5;box-sizing:border-box;
+  padding:1.15em 0 0;border:4px solid #201b24;border-radius:42% 42% 2px 2px / 18% 18% 2px 2px;
+  outline:1px solid #ffb598;outline-offset:-10px;
+  background:
+    radial-gradient(circle at 83% 58%,#fff0ac 0 2%,#422933 2.5% 4%,transparent 4.5%),
+    repeating-linear-gradient(90deg,transparent 0 23%,#851c35 24%,transparent 25%),#cf3145;
+  color:#fff7d6;font:900 clamp(18px,4vmin,29px)/.96 Georgia,serif;
+  box-shadow:6px 6px #211928;transform-origin:left center;
+  transform:translate(-50%,-50%);animation:open-club 1.35s ease-in-out both;
+}
+@keyframes open-club {
+  0%,22%,45% {transform:translate(-50%,-50%) perspective(480px) rotateY(0)}
+  12%,34% {transform:translate(-49%,-50%) perspective(480px) rotateY(-7deg)}
+  100% {transform:translate(-50%,-50%) perspective(480px) rotateY(-62deg)}
+}
+@media(prefers-reduced-motion:reduce){
+  html.admitting[data-intro]::after {animation:none}
+}
