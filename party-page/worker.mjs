@@ -1,13 +1,19 @@
+import { handleCrew } from './crew.mjs';
+import { syncCrewPayouts } from './crew-monday.mjs';
+import { syncMonday } from './monday.mjs';
 import { runScheduled } from "./notifications.mjs";
 import survey from "./dist/survey.json" with { type: "json" };
 const formFields = new Map([
+  ["/api/newsletter", { email: 254, consent: 100 }],
   ["/api/promoters", { name: 100, email: 254, instagram: 120, snapchat: 120, pitch: 2000 }],
   ["/api/venues", { name: 100, email: 254, mobile: 24, notes: 2000, venue: 160, date: 10, time: 5 }],
 ]);
 
+const optionalFields = new Set(['notes']);
 const surveyFields = {};
 for (const q of survey) {
-  surveyFields[q.id] = 120;
+  surveyFields[q.id] = q.type === 'text' ? 300 : q.multiple ? 2000 : 120;
+  if (q.type === 'text') optionalFields.add(q.id);
   if (q.other) surveyFields[q.id + "_note"] = 300;
 }
 formFields.set("/api/survey", surveyFields);
@@ -41,9 +47,13 @@ const londonClock = new Intl.DateTimeFormat("sv-SE", {
 });
 
 export default {
-  scheduled: runScheduled,
+  async scheduled(event, env) {
+    await Promise.all([runScheduled(event, env), syncMonday(env), syncCrewPayouts(env)]);
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/crew/")) return handleCrew(request, env);
+    if (url.pathname === "/crew" || url.pathname === "/crew/") url.pathname = "/crew/index.html";
     if (request.method !== "POST") {
       if (url.pathname === "/") url.pathname = "/index.html";
       return env.ASSETS.fetch(new Request(url, request));
@@ -62,7 +72,7 @@ export default {
       if (form.size > Object.keys(fields).length) return reply(400, "Check the fields and try again.");
       for (const [key, max] of Object.entries(fields)) {
         const value = (form.get(key) ?? "").trim();
-        if ((!value && key !== "notes" && !key.endsWith("_note")) || [...value].length > max)
+        if ((!value && !optionalFields.has(key) && !key.endsWith("_note")) || [...value].length > max)
           return reply(400, "Check the fields and try again.");
         entry[key] = value;
       }
@@ -71,8 +81,17 @@ export default {
     }
     if (url.pathname === "/api/survey") {
       for (const q of survey) {
-        if (!q.choices.includes(entry[q.id]) || (entry[q.id + "_note"] && entry[q.id] !== q.other))
+        if (q.type === 'text') continue;
+        let values = [entry[q.id]];
+        if (q.multiple && entry[q.id].startsWith("[")) {
+          try { values = JSON.parse(entry[q.id]); } catch { return reply(400, "Check the fields and try again."); }
+        }
+        const exclusive = Array.isArray(q.exclusive) ? q.exclusive : [q.exclusive];
+        if (!Array.isArray(values) || !values.length || values.length > (q.limit || 1) || values.some(value => !q.choices.includes(value)) ||
+            new Set(values).size !== values.length || (values.length > 1 && values.some(value => exclusive.includes(value))) ||
+            (entry[q.id + "_note"] && !values.includes(q.other)))
           return reply(400, "Check the fields and try again.");
+        if (q.multiple) entry[q.id] = values;
       }
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(entry.email))
       return reply(400, "Please enter a valid email address.");
@@ -86,14 +105,20 @@ export default {
       if (entry.date + " " + entry.time <= londonClock.format(new Date()))
         return reply(400, "Choose a future meeting time.");
     }
+    const newsletter = url.pathname === "/api/newsletter";
+    if (newsletter && entry.consent !== "Email me about Knock Knock events and offers.")
+      return reply(400, "Please confirm your email preference.");
+    if (newsletter) entry.email = entry.email.toLowerCase();
     try {
       await env.DB.batch([
         env.DB.prepare("CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY, kind TEXT, received TEXT, details TEXT)"),
-        env.DB.prepare("INSERT INTO entries(kind, received, details) VALUES (?, CURRENT_TIMESTAMP, ?)").bind(url.pathname.slice(5), JSON.stringify(entry)),
+        ...(newsletter ? [env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS newsletter_email ON entries(lower(json_extract(details,'$.email'))) WHERE kind='newsletter'")] : []),
+        env.DB.prepare("INSERT OR IGNORE INTO entries(kind, received, details) VALUES (?, CURRENT_TIMESTAMP, ?)").bind(url.pathname.slice(5), JSON.stringify(entry)),
       ]);
     } catch {
       return reply(503, "Couldn’t save your entry. Please try again.");
     }
+    if (newsletter) return reply(201, "You’re on the list. See you on a Friday!");
     if (url.pathname === "/api/survey") return reply(201, "Thanks for your answers.");
     return reply(201, entry.date
       ? "Your meeting request is saved. Your preferred time is awaiting confirmation."

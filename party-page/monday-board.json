@@ -1,0 +1,37 @@
+{
+  "board": "5109322864",
+  "notify": "123339689",
+  "groups": {
+    "promoters": "group_mm9qw5as",
+    "survey": "group_mm9qgc03",
+    "newsletter": "group_mm9qt991",
+    "venues": "topics"
+  },
+  "columns": {
+    "source": "text_mm9qf8x1",
+    "received": "date_mm9qng9c",
+    "contact": "text_mm9qwcc2",
+    "email": "email_mm9qapkw",
+    "venue": "text_mm9q1121",
+    "mobile": "phone_mm9qs3ya",
+    "date": "date_mm9q2txv",
+    "instagram": "text_mm9qpps9",
+    "snapchat": "text_mm9qjwt1",
+    "consent": "text_mm9qp25t",
+    "details": "long_text_mm9qb4e5",
+    "owner": "multiple_person_mm9q4hsy",
+    "stage": "color_mm9qtzv5",
+    "university": "text_mm9qq56f",
+    "term_area": "text_mm9qdjmf",
+    "frequency": "text_mm9qktbq",
+    "last_friday": "text_mm9qhmdw",
+    "group_size": "text_mm9qpm8g",
+    "arrival": "text_mm9qjp9t",
+    "venue_spend": "text_mm9qfzhq",
+    "price": "text_mm9qdq31",
+    "priorities": "text_mm9qyysg",
+    "attendance": "text_mm9qdk2d",
+    "barriers": "text_mm9qp0k9",
+    "improvement": "text_mm9q488s"
+  }
+}

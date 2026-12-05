@@ -1,4 +1,4 @@
-// All mail is addressed to the team. Form values appear only in message bodies.
+// Form notifications go to the team. Promoter invitations use a validated recipient.
 const TEAM = "knockknockox@gmail.com";
 const GOOGLE = "https://www.googleapis.com";
 const WEEKLY = "0 9 * * MON";
@@ -31,9 +31,9 @@ function base64(text) {
   return btoa(binary);
 }
 
-async function mail(token, subject, text, attachment) {
+async function mail(token, subject, text, attachment, recipient = TEAM) {
   const boundary = "knockknock-" + crypto.randomUUID();
-  const lines = ["From: " + TEAM, "To: " + TEAM, "Subject: " + subject, "MIME-Version: 1.0",
+  const lines = ["From: " + TEAM, "To: " + recipient, "Subject: " + subject, "MIME-Version: 1.0",
     'Content-Type: multipart/mixed; boundary="' + boundary + '"', "", "--" + boundary,
     "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "", base64(text)];
   if (attachment) lines.push("--" + boundary, "Content-Type: application/json",
@@ -42,6 +42,11 @@ async function mail(token, subject, text, attachment) {
   lines.push("--" + boundary + "--");
   const raw = base64(lines.join("\r\n")).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
   await google(token, "/gmail/v1/users/me/messages/send", {method:"POST", body:JSON.stringify({raw})});
+}
+
+export async function sendCrewInvite(env,email,link) {
+  await mail(await accessToken(env), 'Your Knock Knock promoter invitation',
+    'You have been invited to the Knock Knock promoter club. Open this personal link within seven days and create your password using '+email+'.\n\n'+link+'\n\nOnce registered, you can sign in any time to get your ticket links and track your rewards.',null,email);
 }
 
 async function meeting(token, row, data) {

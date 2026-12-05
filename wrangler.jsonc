@@ -9,9 +9,9 @@
     "directory": "./party-page/dist",
     "binding": "ASSETS",
     "html_handling": "none",
-    "run_worker_first": ["/", "/api/*"]
+    "run_worker_first": ["/", "/crew", "/crew/", "/api/*"]
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "knockknock-test-forms" }
+    { "binding": "DB", "database_id":"ff9a5b04-323b-4ac6-82f2-253cb0b847b9", "database_name": "knockknock-test-forms" }
   ]
 }

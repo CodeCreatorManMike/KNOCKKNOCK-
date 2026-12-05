@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+
+import { handleCrew } from './crew.mjs';
+
+const schema = readFileSync(new URL('./crew.sql', import.meta.url), 'utf8');
+const origin = 'https://promoters.example';
+const alice = 'alice@example.org';
+const bob = 'bob@example.org';
+const password = 'minted-cup-knock-1937';
+const bank = { name: 'Alice Example', sort: '123456', account: '12345678' };
+
+function localD1(sqlite) {
+  function prepare(sql, args = []) {
+    const statement = sqlite.prepare(sql);
+    return {
+      bind: (...values) => prepare(sql, values),
+      first: async (column) => {
+        const row = statement.get(...args);
+        return column ? row?.[column] ?? null : row ?? null;
+      },
+      all: async () => ({ results: statement.all(...args), success: true }),
+      run: () => {
+        if (statement.columns().length) return { results: statement.all(...args), success: true };
+        const result = statement.run(...args);
+        return { success: true, meta: { changes: result.changes, last_row_id: result.lastInsertRowid } };
+      },
+    };
+  }
+  return {
+    prepare,
+    batch: async (statements) => {
+      sqlite.exec('BEGIN');
+      try {
+        const result = [];
+        for (const statement of statements) result.push(statement.run());
+        sqlite.exec('COMMIT');
+        return result;
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
+    },
+  };
+}
+
+function setup(t) {
+  const sqlite = new DatabaseSync(':memory:');
+  t.after(() => sqlite.close());
+  sqlite.exec(schema);
+  const env = {
+    DB: localD1(sqlite),
+    CREW_BANK_KEY: randomBytes(32).toString('base64'),
+    CREW_ADMIN_TOKEN: randomBytes(32).toString('hex'),
+  };
+  async function call(route, body, { cookie, admin = false } = {}) {
+    const headers = new Headers({ origin });
+    if (cookie) headers.set('cookie', cookie);
+    if (admin) headers.set('authorization', 'Bearer ' + env.CREW_ADMIN_TOKEN);
+    if (body) headers.set('content-type', 'application/json');
+    return handleCrew(new Request(origin + '/api/crew/' + route, {
+      method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers,
+    }), env);
+  }
+  async function join(email) {
+    const invite = randomBytes(24).toString('hex');
+    sqlite.prepare('INSERT INTO crew_invites (email,token) VALUES (?,?)')
+      .run(email, createHash('sha256').update(invite).digest('hex'));
+    const response = await call('register', { email, password, invite });
+    assert.ok(response.ok, 'registration: ' + await response.clone().text());
+    const login = await call('login', { email, password });
+    assert.ok(login.ok, 'login: ' + await login.clone().text());
+    const session = login.headers.get('set-cookie') || '';
+    assert.match(session, /HttpOnly/i);
+    assert.match(session, /Secure/i);
+    return session.split(';')[0];
+  }
+  function event(user, id, sold, settled) {
+    sqlite.prepare('INSERT INTO crew_events (id,name) VALUES (?,?)').run(id, id);
+    sqlite.prepare('INSERT INTO crew_links (user,event,url,sold,settled,revision) VALUES (?,?,?,?,?,?)')
+      .run(user, id, 'https://fixr.co/' + id, sold, settled, 1);
+  }
+  return { sqlite, call, join, event };
+}
+
+test('account access requires an invitation and a valid session', async (t) => {
+  const { call, join } = setup(t);
+  assert.ok(!(await call('me')).ok);
+  assert.ok(!(await call('register', { email: alice, password, invite: 'unissued' })).ok);
+  const cookie = await join(alice);
+  assert.ok(!(await call('login', { email: alice, password: 'another-password' })).ok);
+  const profile = await (await call('me', undefined, { cookie })).json();
+  assert.equal(profile.email, alice);
+  assert.equal(profile.available, 0);
+  assert.ok((await call('logout', {}, { cookie })).ok);
+  assert.ok(!(await call('me', undefined, { cookie })).ok);
+});
+
+test('dashboard ownership, milestones, and reconciled earnings', async (t) => {
+  const { sqlite, call, join, event } = setup(t);
+  const cookie = await join(alice);
+  await join(bob);
+  event(alice, 'first', 110, 0);
+  event(bob, 'second', 75, 75);
+  const read = async () => (await call('me', undefined, { cookie })).json();
+  let profile = await read();
+  assert.deepEqual(profile.events.map((entry) => entry.id), ['first']);
+  assert.equal(profile.events[0].sold, 110);
+  assert.equal(profile.available, 0);
+  for (const [count, pence] of [[1,100],[9,900],[10,1300],[24,2700],[25,3500],[49,5900],
+    [50,7000],[99,11900],[100,14000],[110,15000]]) {
+    sqlite.prepare('UPDATE crew_links SET settled=? WHERE user=?').run(count, alice);
+    profile = await read();
+    assert.equal(profile.available, pence, count + ' confirmed tickets');
+  }
+  event(alice, 'third', 10, 10);
+  assert.equal((await read()).available, 16000, 'bonuses are earned once across events');
+});
+
+test('cash-out reserves earnings once, protects bank details, and supports manual payment', async (t) => {
+  const { sqlite, call, join, event } = setup(t);
+  const cookie = await join(alice);
+  event(alice, 'show', 100, 50);
+  const pay = { ...bank, password };
+  assert.ok(!(await call('payout', { ...pay, password: 'incorrect-password' }, { cookie })).ok);
+  const responses = await Promise.all([
+    call('payout', pay, { cookie }),
+    call('payout', pay, { cookie }),
+  ]);
+  assert.ok(responses.some((response) => response.ok), 'at least one payout succeeds');
+  const rows = sqlite.prepare('SELECT * FROM crew_payouts').all();
+  assert.equal(rows.length, 1);
+  const [row] = rows;
+  assert.equal(row.amount, 7000);
+  assert.equal(row.status, 'pending');
+  assert.ok(row.bank);
+  assert.ok(!String(row.bank).includes(bank.account));
+  const profile = await (await call('me', undefined, { cookie })).json();
+  assert.equal(profile.available, 0);
+  assert.equal(profile.payouts.length, 1);
+  assert.ok(!JSON.stringify(profile).includes(bank.account));
+  assert.ok(!(await call('admin/bank', { id: row.id }, { cookie })).ok);
+  assert.ok(!(await call('admin/paid', { id: row.id }, { cookie })).ok);
+  const details = await call('admin/bank', { id: row.id }, { admin: true });
+  assert.ok(details.ok);
+  assert.ok((await details.text()).includes(bank.account));
+  assert.ok((await call('admin/paid', { id: row.id }, { admin: true })).ok);
+  assert.equal(sqlite.prepare('SELECT status FROM crew_payouts').get().status, 'paid');
+  assert.equal((await (await call('me', undefined, { cookie })).json()).available, 0);
+  sqlite.prepare('UPDATE crew_links SET settled=100 WHERE user=?').run(alice);
+  assert.equal((await (await call('me', undefined, { cookie })).json()).available, 7000);
+});
+
+test('organiser sales snapshots reconcile refunds and ignore retries and older revisions', async (t) => {
+  const { call, join } = setup(t);
+  const cookie = await join(alice);
+  const sales = {
+    email: alice, event: 'night-shift', name: 'Night Shift', url: 'https://fixr.co/event/night-shift?r=alice',
+    sold: 26, settled: 25, revision: 2,
+  };
+  const update = changes => call('admin/sales', { ...sales, ...changes }, { admin: true });
+  const profile = async () => (await call('me', undefined, { cookie })).json();
+
+  assert.ok(!(await call('admin/sales', sales, { cookie })).ok);
+  assert.deepEqual(await (await update({})).json(), { updated: true });
+  assert.equal((await profile()).available, 3500);
+  for (const revision of [1, 2]) {
+    assert.deepEqual(await (await update({ revision, sold: 0, settled: 0 })).json(), { updated: false });
+    assert.equal((await profile()).available, 3500);
+  }
+  assert.deepEqual(await (await update({ revision: 3, sold: 24, settled: 24 })).json(), { updated: true });
+  assert.equal((await profile()).available, 2700);
+  assert.ok(!(await update({ revision: 4, settled: 27 })).ok);
+  assert.ok(!(await update({ revision: 4, url: 'https://example.org' })).ok);
+  assert.equal((await profile()).events[0].url, sales.url);
+});

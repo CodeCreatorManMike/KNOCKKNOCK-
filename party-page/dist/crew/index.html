@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#fffbee"><title>Promoter club · Knock Knock</title>
+<link rel="icon" href="/assets/star-icon.png"><link rel="stylesheet" href="/crew/club.css">
+<script src="/crew/club.js" type="module"></script>
+</head>
+<body>
+<header><div class="mast"><div class="wordmark">KNOCK KNOCK <b>✦</b></div><span class="club-label">Promoter club</span><button id="logout" class="plain" hidden>Sign out</button></div></header>
+<main>
+<section id="entry" class="entry">
+  <div class="pass-art"><div class="tag">Promoter club</div><h1>Staff<br><em>entrance.</em></h1><img src="/assets/cup-640.webp" alt="" width="330" height="330"><span class="ticket-stub">KNOCK KNOCK · OXFORD</span><span class="pass-star" aria-hidden="true">✦</span><div class="checks"></div></div>
+  <div class="entry-form"><h2 id="auth-heading">Sign in</h2><p id="auth-intro">Get your ticket link, track your sales and collect your rewards.</p>
+  <form id="auth"><label>Email address<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+  <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+  <label id="invite-label" hidden>Invite code<input name="invite" autocomplete="off"></label>
+  <button class="primary" id="auth-submit">Sign in</button><p role="status" class="message" id="auth-message"></p></form>
+  <button class="plain" id="switch">Create an invited account</button></div>
+</section>
+
+<section id="dashboard" hidden>
+
+  <div class="title-row"><div><span class="label">Promoter dashboard</span><h1>Backstage <em>club.</em></h1></div>
+  </div>
+  <div class="spread">
+    <section class="scorecard"><div class="score-content"><span class="tag">Lifetime ticket sales</span><div class="tally"><strong id="count">0</strong> <span>tickets sold</span></div>
+      <h2 id="next-title"></h2><p id="next-description"></p></div>
+      <div class="pot-art" aria-hidden="true"><span class="burst b1">✦</span><span class="burst b2">✧</span><div class="disc"></div><canvas id="cupman" width="640" height="640"></canvas></div>
+      <div class="meter-area"><div class="meter" role="progressbar" aria-label="Ticket goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><div class="range"><span>0</span><span>100 tickets</span></div></div>
+      <div class="score-foot"><button class="plain" id="sound" aria-pressed="false">Sound off</button></div></section>
+    <div class="side"><section class="balance card"><span class="label">Ready to withdraw</span><h2 id="available">£0</h2><p>Includes settled ticket sales and cash bonuses across all your events.</p><button id="cashout" class="primary">Request cash-out</button></section>
+    <section class="linkcard card"><h2>Your ticket links</h2><div id="links"></div><p id="link-empty">Your personal links will appear here when tickets go on sale.</p></section></div>
+  </div>
+  <p id="feedback" class="message" role="status"></p>
+  <section class="rewards"><div class="section-head"><h2>Badge collection</h2><span id="badge-count" class="label"></span></div><p class="reward-intro">Sales from every event count towards the same badge collection. Cash goes into your balance when sales settle. Ask the team to arrange your merch or guest tickets.</p><div id="badges"></div>
+  <p class="terms">Earn £1 per paid ticket, plus each milestone bonus once across your account. Refunded tickets are deducted. The £1 rate continues after 100 sales.</p></section>
+  <section id="payment-panel" class="payments"><div class="section-head"><h2>Payout history</h2></div><ul id="history"></ul></section>
+
+</section>
+<details id="support"><summary>Need a hand? <span>Contact promoter support</span></summary>
+<form id="help-form"><label>Reply email<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+<label>What is it about?<select name="topic"><option>Account access</option><option>Ticket sales</option><option>Payout</option><option>Badge reward</option><option>Other</option></select></label>
+<label>How can we help?<textarea name="message" required minlength="5" maxlength="1500" rows="4" placeholder="Tell us what happened. Please leave out passwords and bank details."></textarea></label>
+<button class="primary">Send help request</button><p id="help-status" role="status"></p></form></details>
+<dialog id="bank"><form id="bank-form"><div class="section-head"><h2>Cash out</h2><button type="button" id="close" aria-label="Close cash-out form" class="plain">Close</button></div>
+<p>Request <b id="request-total"></b> by manual UK bank transfer.</p>
+<label>Account holder<input name="name" required maxlength="100" autocomplete="off"></label>
+<div class="bank-row"><label>Sort code<input name="sort" required inputmode="numeric" pattern="([0-9]{6}|[0-9]{2}-[0-9]{2}-[0-9]{2})" placeholder="12-34-56" autocomplete="off"></label>
+<label>Account number<input name="account" required inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off"></label></div>
+<label>Confirm your password<input name="password" required type="password" autocomplete="current-password"></label>
+<p role="status" id="bank-message" class="message"></p><button class="primary" id="request-submit">Request transfer</button></form></dialog>
+<noscript>Please enable JavaScript to use your promoter account.</noscript>
+</main><footer><span>KNOCK KNOCK <b>✦</b></span><a href="mailto:knockknockox@gmail.com">Contact the team</a></footer>
+</body></html>

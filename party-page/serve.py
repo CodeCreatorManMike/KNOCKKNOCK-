@@ -13,12 +13,14 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
 FIELDS = {
+    "/api/newsletter": {"email": 254, "consent": 100},
     "/api/promoters": {"name": 100, "email": 254, "instagram": 120, "snapchat": 120, "pitch": 2000},
     "/api/venues": {"name": 100, "email": 254, "mobile": 24, "notes": 2000, "venue": 160, "date": 10, "time": 5},
 }
 SURVEY = json.loads((ROOT / "dist/survey.json").read_text())
-FIELDS["/api/survey"] = {q["id"]: 120 for q in SURVEY}
+FIELDS["/api/survey"] = {q["id"]: (300 if q.get("type") == "text" else 2000 if q.get("multiple") else 120) for q in SURVEY}
 FIELDS["/api/survey"].update({q["id"] + "_note": 300 for q in SURVEY if "other" in q})
+OPTIONAL = {"notes"} | {q["id"] for q in SURVEY if q.get("type") == "text"}
 UK = ZoneInfo("Europe/London")
 
 
@@ -47,15 +49,28 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(413, "Please shorten your entry.")
             raw = parse_qs(self.rfile.read(size).decode(), max_num_fields=len(fields))
             entry = {key: raw.get(key, [""])[0].strip() for key in fields}
-            if any(len(value) > fields[key] or (not value and key != "notes" and not key.endswith("_note")) for key, value in entry.items()):
+            if any(len(value) > fields[key] or (not value and key not in OPTIONAL and not key.endswith("_note")) for key, value in entry.items()):
                 raise ValueError
             if self.path == "/api/survey":
                 for q in SURVEY:
                     answer = entry[q["id"]]
-                    if answer not in q["choices"] or (entry.get(q["id"] + "_note") and answer != q.get("other")):
+                    if q.get("type") == "text":
+                        continue
+                    values = json.loads(answer) if q.get("multiple") and answer.startswith("[") else [answer]
+                    if (not isinstance(values, list) or not 1 <= len(values) <= q.get("limit", 1)
+                            or any(value not in q["choices"] for value in values)
+                            or len(set(values)) != len(values)
+                            or (len(values) > 1 and q.get("exclusive") in values)
+                            or (entry.get(q["id"] + "_note") and q.get("other") not in values)):
                         raise ValueError
+                    if q.get("multiple"):
+                        entry[q["id"]] = values
             elif not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", entry["email"]):
                 return self.reply(400, "Please enter a valid email address.")
+            if self.path == "/api/newsletter":
+                if entry["consent"] != "Email me about Knock Knock events and offers.":
+                    return self.reply(400, "Please confirm your email preference.")
+                entry["email"] = entry["email"].lower()
             if "date" in entry:
                 mobile = "".join(entry["mobile"].split())
                 if not re.fullmatch(r"(?:0|\+44)7[1-57-9][0-9]{8}", mobile):
@@ -68,12 +83,16 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             with sqlite3.connect(self.server.database) as db:
                 db.execute("CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY, kind TEXT, received TEXT, details TEXT)")
-                db.execute("INSERT INTO entries(kind,received,details) VALUES (?,CURRENT_TIMESTAMP,?)",
+                if self.path == "/api/newsletter":
+                    db.execute("CREATE UNIQUE INDEX IF NOT EXISTS newsletter_email ON entries(lower(json_extract(details,'$.email'))) WHERE kind='newsletter'")
+                db.execute("INSERT OR IGNORE INTO entries(kind,received,details) VALUES (?,CURRENT_TIMESTAMP,?)",
                            (self.path.split("/")[-1], json.dumps(entry)))
         except sqlite3.Error:
             return self.reply(503, "Couldn’t save your entry. Please try again.")
         message = ("Your meeting request is saved. Your preferred time is awaiting confirmation."
                    if "date" in entry else "Thanks! Your promoter application is saved for the team.")
+        if self.path == "/api/newsletter":
+            return self.reply(201, "You’re on the list. See you on a Friday!")
         self.reply(201, "Thanks for your answers." if self.path == "/api/survey" else message)
 
 
