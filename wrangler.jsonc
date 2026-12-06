@@ -2,6 +2,45 @@
   "name": "knockknock",
   "main": "./party-page/worker.mjs",
   "compatibility_date": "2026-05-01",
+  "vars": {"CREW_PUBLIC_ORIGIN":"https://knockknockox.com"},
+  "routes": [
+  {
+    "pattern": "knockknockox.com/",
+    "zone_name": "knockknockox.com"
+  },
+  {
+    "pattern": "knockknockox.com/index.html",
+    "zone_name": "knockknockox.com"
+  },
+  {
+    "pattern": "knockknockox.com/promoters.html",
+    "zone_name": "knockknockox.com"
+  },
+  {
+    "pattern": "knockknockox.com/venues.html",
+    "zone_name": "knockknockox.com"
+  },
+  {
+    "pattern": "knockknockox.com/survey.html",
+    "zone_name": "knockknockox.com"
+  },
+  {
+    "pattern": "knockknockox.com/privacy.html",
+    "zone_name": "knockknockox.com"
+  },
+  {
+    "pattern": "knockknockox.com/cookies.html",
+    "zone_name": "knockknockox.com"
+  },
+  {
+    "pattern": "knockknockox.com/crew*",
+    "zone_name": "knockknockox.com"
+  },
+  {
+    "pattern": "knockknockox.com/api/crew/*",
+    "zone_name": "knockknockox.com"
+  }
+],
   "workers_dev": true,
   "triggers": { "crons": ["*/5 * * * *", "0 9 * * MON"] },
   "preview_urls": true,

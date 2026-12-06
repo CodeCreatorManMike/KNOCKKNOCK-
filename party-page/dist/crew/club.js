@@ -1,10 +1,10 @@
 import { fillCup } from './cupman.js';
 const $ = id => document.getElementById(id);
 const milestones = [
-  { count: 10, cash: 3, name: 'First round', art: '/assets/sticker-cup.webp', perk:'Sticker pack' },
-  { count: 25, cash: 7, name: 'Flash mob', art: '/assets/sticker-camera.webp', perk:'1 guest ticket' },
-  { count: 50, cash: 10, name: 'Headliner', art: '/instagram/runner-ice-cube.jpg', perk:'Crew T-shirt' },
-  { count: 100, cash: 20, name: 'Disco royalty', art: '/assets/disco-ball-360.webp', perk:'2 more guest tickets' }
+  { count: 10, cash: 3, name: 'First round', art: '/assets/sticker-cup.webp' },
+  { count: 25, cash: 7, name: 'Flash mob', art: '/assets/sticker-camera.webp' },
+  { count: 50, cash: 10, name: 'Headliner', art: '/instagram/runner-ice-cube.jpg' },
+  { count: 100, cash: 20, name: 'Disco royalty', art: '/assets/disco-ball-360.webp' }
 ];
 const pounds = pence => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: pence % 100 ? 2 : 0 }).format(pence / 100);
 const params = new URLSearchParams(location.search);
@@ -30,14 +30,14 @@ function setRegistration(value) {
   $('auth-heading').textContent = value ? 'Create your account' : 'Sign in';
   $('auth-submit').textContent = value ? 'Create account' : 'Sign in';
   $('auth-intro').textContent = value ? 'Use the invite code from the Knock Knock team.' : 'Get your ticket link, track your sales and collect your rewards.';
-  $('switch').textContent = value ? 'Already registered? Sign in' : 'Create an invited account';
+  $('switch').hidden = !value;
   $('invite-label').hidden = !value;
   $('auth').elements.invite.required = value;
   $('auth').elements.password.autocomplete = value ? 'new-password' : 'current-password';
   $('auth').elements.password.minLength = value ? 12 : 1;
   $('auth-message').textContent = '';
 }
-$('switch').onclick = () => setRegistration(!registering);
+$('switch').onclick = () => setRegistration(false);
 $('auth').onsubmit = async e => {
   e.preventDefault();
   $('auth-submit').disabled = true;
@@ -118,17 +118,9 @@ function renderProgress(previous) {
     const bonus = document.createElement('span'); bonus.textContent = m.count + ' sales · +' + pounds(m.cash * 100);
     const state = document.createElement('span'); state.className = 'badge-state'; state.textContent = earned ? 'Earned' : 'Locked';
     const benefit = document.createElement('strong'); benefit.className = 'perk';
-    benefit.textContent = m.perk;
+    benefit.textContent = 'Extra perk: loading...';
     tile.append(seal, title, bonus, state, benefit);
-    if (earned) {
-      const claim = document.createElement('button'); claim.className = 'plain'; claim.textContent = 'Ask about this reward';
-      claim.onclick = () => {
-        const form = $('help-form'); $('support').open = true; form.elements.topic.value = 'Badge reward';
-        form.elements.message.value = 'I earned '+m.name+'. How can I collect my '+m.perk.toLowerCase()+'?';
-        form.elements.message.focus();
-      };
-      tile.append(claim);
-    } return tile;
+    return tile;
   }));
   if (previous !== undefined && sold > previous) {
     const newlyEarned = milestones.filter(m => previous < m.count && sold >= m.count);

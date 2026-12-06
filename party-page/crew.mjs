@@ -125,7 +125,7 @@ export async function handleCrew(request,env) {
       requireValue(!await db.prepare('SELECT 1 FROM crew_users WHERE email=?').bind(email).first(),409,'This promoter already has an account.');
       const invite=Date.now()+'-'+random();
       await db.prepare('INSERT OR REPLACE INTO crew_invites VALUES(?,?)').bind(email,await digest(invite)).run();
-      const link=url.origin+'/crew/#invite='+invite;
+      const link=(env.CREW_PUBLIC_ORIGIN || url.origin)+'/crew/#invite='+invite;
       if(data.send===true) {
         try { await sendCrewInvite(env,email,link); }
         catch { return reply({link,message:'Email delivery could not be confirmed. Copy the invitation below to share it directly.'}); }
