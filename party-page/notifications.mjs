@@ -1,3 +1,4 @@
+import {promoterInvitation} from './crew-email.mjs';
 // Form notifications go to the team. Promoter invitations use a validated recipient.
 const TEAM = "knockknockox@gmail.com";
 const GOOGLE = "https://www.googleapis.com";
@@ -31,11 +32,12 @@ function base64(text) {
   return btoa(binary);
 }
 
-async function mail(token, subject, text, attachment, recipient = TEAM) {
+async function mail(token, subject, text, attachment, recipient = TEAM, html) {
   const boundary = "knockknock-" + crypto.randomUUID();
   const lines = ["From: " + TEAM, "To: " + recipient, "Subject: " + subject, "MIME-Version: 1.0",
-    'Content-Type: multipart/mixed; boundary="' + boundary + '"', "", "--" + boundary,
-    "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "", base64(text)];
+    'Content-Type: multipart/'+(html ? 'alternative' : 'mixed')+'; boundary="' + boundary + '"', "", "--" + boundary,
+    "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "", base64(text).match(/.{1,76}/g).join("\r\n")];
+  if (html) lines.push("--"+boundary,"Content-Type: text/html; charset=utf-8","Content-Transfer-Encoding: base64","",base64(html).match(/.{1,76}/g).join("\r\n"));
   if (attachment) lines.push("--" + boundary, "Content-Type: application/json",
     'Content-Disposition: attachment; filename="knock-knock-entries.json"',
     "Content-Transfer-Encoding: base64", "", base64(attachment).match(/.{1,76}/g).join("\r\n"));
@@ -45,8 +47,8 @@ async function mail(token, subject, text, attachment, recipient = TEAM) {
 }
 
 export async function sendCrewInvite(env,email,link) {
-  await mail(await accessToken(env), 'Your Knock Knock promoter invitation',
-    'You have been invited to the Knock Knock promoter club. Open this personal link within seven days and create your password using '+email+'.\n\n'+link+'\n\nOnce registered, you can sign in any time to get your ticket links and track your rewards.',null,email);
+  const {text,html}=promoterInvitation(email,link);
+  await mail(await accessToken(env), 'You made the Knock Knock promoter crew',text,null,email,html);
 }
 
 async function meeting(token, row, data) {
