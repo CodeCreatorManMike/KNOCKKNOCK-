@@ -3,9 +3,12 @@ import { syncCrewPayouts } from './crew-monday.mjs';
 import { syncMonday } from './monday.mjs';
 import { runScheduled } from "./notifications.mjs";
 import survey from "./dist/survey.json" with { type: "json" };
+const djPlatforms = ['instagram', 'tiktok', 'snapchat'];
+const djSocialFields = Object.fromEntries(djPlatforms.flatMap(key => [[key, 120], [key + '_followers', 10]]));
 const formFields = new Map([
   ["/api/newsletter", { email: 254, consent: 100 }],
   ["/api/promoters", { name: 100, email: 254, instagram: 120, snapchat: 120, pitch: 2000 }],
+  ["/api/djs", { name: 100, email: 254, mobile: 24, ...djSocialFields }],
   ["/api/venues", { name: 100, email: 254, mobile: 24, notes: 2000, venue: 160, date: 10, time: 5 }],
 ]);
 
@@ -50,7 +53,7 @@ export default {
   async scheduled(event, env) {
     await Promise.all([runScheduled(event, env), syncMonday(env), syncCrewPayouts(env)]);
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/crew/")) return handleCrew(request, env);
     if (url.pathname === "/crew" || url.pathname === "/crew/") url.pathname = "/crew/index.html";
@@ -72,7 +75,8 @@ export default {
       if (form.size > Object.keys(fields).length) return reply(400, "Check the fields and try again.");
       for (const [key, max] of Object.entries(fields)) {
         const value = (form.get(key) ?? "").trim();
-        if ((!value && !optionalFields.has(key) && !key.endsWith("_note")) || [...value].length > max)
+        const optionalSocial = url.pathname === "/api/djs" && Object.hasOwn(djSocialFields, key);
+        if ((!value && !optionalSocial && !optionalFields.has(key) && !key.endsWith("_note")) || [...value].length > max)
           return reply(400, "Check the fields and try again.");
         entry[key] = value;
       }
@@ -95,9 +99,20 @@ export default {
       }
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(entry.email))
       return reply(400, "Please enter a valid email address.");
-    if (entry.date) {
+    if (url.pathname === "/api/djs") {
+      if (!djPlatforms.some(key => entry[key])) return reply(400, "Add at least one social account.");
+      for (const key of djPlatforms) {
+        const count = entry[key + '_followers'];
+        if (entry[key] ? !/^\d{1,10}$/.test(count) : count !== '')
+          return reply(400, "Add both a profile and a whole-number follower count for each account.");
+        if (!entry[key]) { delete entry[key]; delete entry[key + '_followers']; }
+      }
+    }
+    if (entry.mobile) {
       if (!/^(?:0|\+44)7[1-57-9][0-9]{8}$/.test(entry.mobile.replace(/\s/g, "")))
         return reply(400, "Enter a UK mobile number, for example 07700 900123.");
+    }
+    if (entry.date) {
       const parsed = new Date(entry.date + "T00:00:00Z");
       if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10) !== entry.date ||
           !/^([01]\d|2[0-3]):[0-5]\d$/.test(entry.time))
@@ -110,14 +125,18 @@ export default {
       return reply(400, "Please confirm your email preference.");
     if (newsletter) entry.email = entry.email.toLowerCase();
     try {
-      await env.DB.batch([
+      const writes = await env.DB.batch([
         env.DB.prepare("CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY, kind TEXT, received TEXT, details TEXT)"),
         ...(newsletter ? [env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS newsletter_email ON entries(lower(json_extract(details,'$.email'))) WHERE kind='newsletter'")] : []),
         env.DB.prepare("INSERT OR IGNORE INTO entries(kind, received, details) VALUES (?, CURRENT_TIMESTAMP, ?)").bind(url.pathname.slice(5), JSON.stringify(entry)),
       ]);
+      if (url.pathname === "/api/djs" && env.MONDAY_API_TOKEN) {
+        ctx.waitUntil(syncMonday(env, writes.at(-1).meta.last_row_id));
+      }
     } catch {
       return reply(503, "Couldn’t save your entry. Please try again.");
     }
+    if (url.pathname === "/api/djs") return reply(201, "Thanks! Your DJ application is with the team.");
     if (newsletter) return reply(201, "You’re on the list. See you on a Friday!");
     if (url.pathname === "/api/survey") return reply(201, "Thanks for your answers.");
     return reply(201, entry.date

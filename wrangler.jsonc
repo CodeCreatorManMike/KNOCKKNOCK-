@@ -4,6 +4,12 @@
   "compatibility_date": "2026-05-01",
   "vars": {"CREW_PUBLIC_ORIGIN":"https://knockknockox.com"},
   "routes": [
+  {"pattern": "knockknockox.com/djs.html", "zone_name": "knockknockox.com"},
+  {"pattern": "knockknockox.com/dj.css", "zone_name": "knockknockox.com"},
+  {"pattern": "knockknockox.com/dj-form.js", "zone_name": "knockknockox.com"},
+  {"pattern": "knockknockox.com/assets/dj-deck.webp", "zone_name": "knockknockox.com"},
+  {"pattern": "knockknockox.com/api/djs", "zone_name": "knockknockox.com"},
+  {"pattern": "knockknockox.com/sitemap.xml", "zone_name": "knockknockox.com"},
   {
     "pattern": "knockknockox.com/",
     "zone_name": "knockknockox.com"

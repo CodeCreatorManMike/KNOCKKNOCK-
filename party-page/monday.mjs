@@ -12,9 +12,34 @@ async function monday(token, query, variables, key) {
   return result.data;
 }
 
-function itemDetails(row) {
+async function djDestination(token) {
+  const data = await monday(token, `query($board:ID!) {
+    boards(ids:[$board]) { groups { id title } columns { id title type } }
+  }`, {board:board.board});
+  const schema = data.boards[0];
+  const title = 'DJ applications';
+  const group = schema.groups.find(group => group.title === title)?.id ||
+    (await monday(token, `mutation($board:ID!,$title:String!) {
+      create_group(board_id:$board,group_name:$title){id}
+    }`, {board:board.board,title}, 'kk-djs-group-' + board.board)).create_group.id;
+  const columns = {...board.columns};
+  const fields = [
+    ['tiktok','TikTok','text'],
+    ['instagram_followers','Instagram followers','numbers'],
+    ['tiktok_followers','TikTok followers','numbers'],
+    ['snapchat_followers','Snapchat followers','numbers']
+  ];
+  for (const [field,title,type] of fields) {
+    columns[field] = schema.columns.find(col => col.title === title && col.type === type)?.id ||
+      (await monday(token, `mutation($board:ID!,$title:String!,$type:ColumnType!) {
+        create_column(board_id:$board,title:$title,column_type:$type){id}
+      }`, {board:board.board,title,type}, 'kk-djs-' + board.board + '-' + field)).create_column.id;
+  }
+  return {group,columns};
+}
+
+function itemDetails(row, c) {
   const data = JSON.parse(row.details);
-  const c = board.columns;
   const values = {
     [c.source]: String(row.id), [c.received]:{date:row.received.slice(0,10)},
     [c.details]:{text:Object.entries(data).map(([key,value]) => key + ': ' + (Array.isArray(value) ? value.join(', ') : value)).join('\n')}
@@ -41,10 +66,12 @@ async function syncRow(db, token, row) {
     }`,{board:board.board,keys:[{column_id:board.columns.source,column_values:[String(row.id)]}]});
     id = lookup.items_page_by_column_values.items[0]?.id;
     if (!id) {
-      const {name,values} = itemDetails(row);
+      const destination = row.kind === 'djs' ? await djDestination(token) :
+        {group:board.groups[row.kind],columns:board.columns};
+      const {name,values} = itemDetails(row, destination.columns);
       const result = await monday(token,`mutation($board:ID!,$group:String!,$name:String!,$values:JSON!) {
         create_item(board_id:$board,group_id:$group,item_name:$name,column_values:$values){id}
-      }`,{board:board.board,group:board.groups[row.kind],name,values:JSON.stringify(values)},prefix+'-item-v2');
+      }`,{board:board.board,group:destination.group,name,values:JSON.stringify(values)},prefix+'-item-v2');
       id = result.create_item.id;
     }
     await db.prepare('UPDATE monday_sync SET item=? WHERE entry_id=?').bind(id,row.id).run();
@@ -55,14 +82,26 @@ async function syncRow(db, token, row) {
   await db.prepare('UPDATE monday_sync SET done=1 WHERE entry_id=?').bind(row.id).run();
 }
 
-export async function syncMonday(env) {
+export async function syncMonday(env, entryId = null) {
   if (!env.MONDAY_API_TOKEN) return;
   const db = env.DB;
   await db.exec('CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY, kind TEXT, received TEXT, details TEXT)');
   await db.exec('CREATE TABLE IF NOT EXISTS monday_sync (entry_id INTEGER PRIMARY KEY,item TEXT,done INTEGER DEFAULT 0,retry_after INTEGER DEFAULT 0)');
+  if (entryId === null) {
+    await db.exec('CREATE TABLE IF NOT EXISTS monday_dj_setup (board TEXT PRIMARY KEY)');
+    const ready = await db.prepare('SELECT board FROM monday_dj_setup WHERE board=?').bind(board.board).first();
+    if (!ready) {
+      try {
+        await djDestination(env.MONDAY_API_TOKEN);
+        await db.prepare('INSERT OR IGNORE INTO monday_dj_setup(board) VALUES(?)').bind(board.board).run();
+      } catch (error) {
+        console.error('DJ group setup failed', error.message);
+      }
+    }
+  }
   const {results} = await db.prepare(`SELECT e.*,m.item FROM entries e LEFT JOIN monday_sync m ON m.entry_id=e.id
-    WHERE e.kind IN ('venues','promoters','survey','newsletter') AND coalesce(m.done,0)=0
-    AND coalesce(m.retry_after,0)<=unixepoch() ORDER BY e.id LIMIT 8`).all();
+    WHERE e.kind IN ('venues','promoters','survey','newsletter','djs') AND coalesce(m.done,0)=0
+    AND (? IS NULL OR e.id=?) AND coalesce(m.retry_after,0)<=unixepoch() ORDER BY e.id LIMIT 8`).bind(entryId,entryId).all();
   for (const row of results) {
     const lease = await db.prepare(`INSERT INTO monday_sync(entry_id,retry_after) VALUES(?,unixepoch()+300)
       ON CONFLICT(entry_id) DO UPDATE SET retry_after=unixepoch()+300 WHERE done=0 AND retry_after<=unixepoch()`).bind(row.id).run();

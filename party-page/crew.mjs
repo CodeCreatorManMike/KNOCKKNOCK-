@@ -114,10 +114,25 @@ export async function handleCrew(request,env) {
       requireValue(session && /^[0-9a-f]{64}$/.test(session),401,'Sign in as an admin.');
       const key=await digest(session);
       requireValue(await db.prepare('SELECT 1 FROM crew_access_sessions WHERE token=? AND expires>unixepoch()').bind(key).first(),401,'Admin session expired.');
+      if (action==='promoters') {
+        const {results}=await db.prepare(`SELECT roster.email,
+          CASE WHEN u.email IS NULL THEN 'Pending' ELSE 'Activated' END AS status,
+          h.invited,h.invitations,h.activated,
+          COALESCE(h.last_login,(SELECT MAX(expires)-604800 FROM crew_sessions WHERE user=roster.email)) AS last_login
+          FROM (SELECT email FROM crew_invites UNION SELECT email FROM crew_users) roster
+          LEFT JOIN crew_users u ON u.email=roster.email
+          LEFT JOIN crew_access_history h ON h.email=roster.email ORDER BY status DESC,roster.email`).all();
+        return reply({promoters:results});
+      }
       if (action==='session') return reply({});
       if (action==='logout') {
         await db.prepare('DELETE FROM crew_access_sessions WHERE token=?').bind(key).run();
         return reply({},200,{'Set-Cookie':sessionCookie('',0)});
+      }
+      if (action==='assign') {
+        const email=normalEmail(data.email);
+        requireValue(await db.prepare('SELECT 1 FROM crew_users WHERE email=?').bind(email).first(),404,'This email has no registered promoter account.');
+        return await admin('sales',{email,event:data.event,name:data.name,url:data.url,sold:0,settled:0,revision:0},db,env);
       }
       requireValue(action==='invite',404,'Unknown action.');
       const email=normalEmail(data.email);

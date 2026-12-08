@@ -45,3 +45,5 @@ Run `node --test party-page/crew.test.mjs party-page/crew-monday.test.mjs` using
 ## Promoter help
 
 The help form accepts account-access, sales, payout and reward questions before or after sign-in. Requests are saved in D1. The organiser can read the latest 100 with a JSON POST to `/api/crew/admin/help` using the existing organiser bearer token. Use the reply email to follow up and arrange merchandise or guest-list entry manually.
+
+Apply `party-page/crew-access-history.sql` after the base schema in each environment. The secure admin roster combines registered accounts and outstanding invitations. Historical invitations replaced before tracking began have no recoverable timestamp or count. For a pending account, choose **Prepare replacement invite**, then email or copy the new invitation. Registration requires the invited email and the most recently issued link.
