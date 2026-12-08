@@ -10,4 +10,9 @@
 .night-meta {color:inherit;font-weight:700}
 .night-ticket {display:inline-block;margin-top:.8rem;background:#ba211d;color:#faebc6;padding:.85em 1.25em;border-radius:.3rem;text-decoration:none;font-weight:800}
 .night-ticket:hover,.night-ticket:focus-visible {background:#a01c19;text-decoration:underline}
-@media(max-width:640px){.night-listing {grid-template-columns:1fr;max-width:26rem;gap:1.25rem}}
+@media(max-width:640px){
+  .night-listing {grid-template-columns:1fr;max-width:26rem;gap:1.25rem;text-align:center}
+  .night-details {display:block}
+  .night-details dt,.night-details dd {display:inline}
+  .night-details dd::after {content:"";display:block;margin-bottom:.25rem}
+}
