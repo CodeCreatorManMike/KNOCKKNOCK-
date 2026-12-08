@@ -5,7 +5,7 @@
   "vars": {"CREW_PUBLIC_ORIGIN":"https://knockknockox.com"},
   "routes": [
   {"pattern":"knockknockox.com/assets/night-shift-portrait.webp","zone_name":"knockknockox.com"},
-  {"pattern":"knockknockox.com/style.css","zone_name":"knockknockox.com"},
+  {"pattern":"knockknockox.com/night-listing.css","zone_name":"knockknockox.com"},
   {"pattern": "knockknockox.com/djs.html", "zone_name": "knockknockox.com"},
   {"pattern": "knockknockox.com/dj.css", "zone_name": "knockknockox.com"},
   {"pattern": "knockknockox.com/dj-form.js", "zone_name": "knockknockox.com"},

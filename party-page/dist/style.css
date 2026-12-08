@@ -303,15 +303,3 @@ html.admitting::after {
 .signup-row button {background:var(--ink);color:var(--paper);font-weight:bold;cursor:pointer}
 .friday-list small a {color:inherit}
 .friday-list [role=status]:empty {display:none}
-
-.festival.feature {background:var(--ink);color:var(--paper)}
-.festival .events-heading em {color:#ffbf49}
-.festival .events-heading::before,.festival .events-heading::after {border-color:#ffbf49}
-.night-listing {width:min(88%,58rem);margin:auto;padding:clamp(2rem,5vw,5rem) 0;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:clamp(2rem,6vw,6rem);align-items:center}
-.night-listing img {display:block;width:100%;height:auto}
-.night-listing h3 {font-size:clamp(2.2rem,5vw,5rem);line-height:.98;letter-spacing:-.05em;margin:.4em 0}
-.night-listing h3 span {display:block;font-size:.52em;letter-spacing:-.025em}
-.night-meta {color:#ffbf49;font-weight:700}
-.night-ticket {display:inline-block;margin-top:.8rem;background:#ffbf49;color:#201a14;padding:.85em 1.25em;border-radius:.3rem;text-decoration:none;font-weight:800}
-.night-ticket:hover,.night-ticket:focus-visible {background:var(--paper);text-decoration:underline}
-@media(max-width:640px){.night-listing {grid-template-columns:1fr;max-width:26rem;gap:1.25rem}}
