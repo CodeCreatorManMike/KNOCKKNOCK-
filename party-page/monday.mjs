@@ -12,6 +12,20 @@ async function monday(token, query, variables, key) {
   return result.data;
 }
 
+export async function promoterApplications(token,cursor) {
+  const fields='cursor items { name url column_values(ids:[$email]) { ... on EmailValue { email } } }';
+  let page;
+  if (cursor) {
+    const data=await monday(token,`query($cursor:String!,$email:String!){next_items_page(cursor:$cursor,limit:25){${fields}}}`,{cursor,email:board.columns.email});
+    page=data.next_items_page;
+  } else {
+    const data=await monday(token,`query($board:ID!,$group:String!,$email:String!){boards(ids:[$board]){groups(ids:[$group]){items_page(limit:25){${fields}}}}}`,{board:board.board,group:board.groups.promoters,email:board.columns.email});
+    page=data.boards[0]?.groups[0]?.items_page;
+  }
+  if(!page) throw new Error('Promoter group unavailable');
+  return {cursor:page.cursor,items:page.items.map(item=>({name:item.name,email:item.column_values[0]?.email || '',url:item.url}))};
+}
+
 async function djDestination(token) {
   const data = await monday(token, `query($board:ID!) {
     boards(ids:[$board]) { groups { id title } columns { id title type } }

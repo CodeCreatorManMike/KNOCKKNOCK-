@@ -1,5 +1,11 @@
 const el=id=>document.getElementById(id);
 function signedIn(active){
+  cursor=null;
+  el('applications').replaceChildren();
+  el('board-status').textContent='';
+  el('monday').hidden=!active;
+  el('fetch-apps').textContent='Load applications';
+  el('fetch-apps').hidden=false;
   el('roster').hidden=!active;
   el('members').replaceChildren();
   if(active) loadRoster().catch(error=>el('message').textContent=error.message);
@@ -35,10 +41,16 @@ async function loadRoster(){
   el('members').replaceChildren(...promoters.map(member=>{
     const row=document.createElement('article');
     const title=document.createElement('strong');
-    title.textContent=member.email+' · '+member.status;
-    const details=document.createElement('p');
-    details.textContent='Last invite: '+date(member.invited)+' · Recorded invitations: '+(member.invitations ?? 0)+' · Activated: '+date(member.activated)+' · Last sign-in: '+date(member.last_login);
-    row.append(title,details);
+    title.textContent=member.email;
+    const badge=document.createElement('b');
+    badge.className=member.status==='Pending'?'pending':'activated';
+    badge.textContent=member.status;
+    const details=document.createElement('dl');
+    for(const [label,value] of [['Last invite',date(member.invited)],['Recorded invitations',member.invitations ?? 0],['Activated',date(member.activated)],['Last sign-in',date(member.last_login)]]){
+      const dt=document.createElement('dt'),dd=document.createElement('dd');
+      dt.textContent=label;dd.textContent=value;details.append(dt,dd);
+    }
+    row.append(badge,title,details);
     if(member.status==='Pending'){
       const button=document.createElement('button');
       button.className='secondary';button.textContent='Prepare replacement invite';
@@ -71,5 +83,28 @@ el('copy').onclick=async ()=>{
 el('logout').onclick=async ()=>{
   try{await api('logout');signedIn(false);el('message').textContent='Signed out.';}
   catch(error){el('message').textContent=error.message;}
+};
+let cursor=null;
+el('fetch-apps').onclick=async event=>{
+  const button=event.currentTarget;
+  button.disabled=true;
+  try{
+    const page=await api('applications',{cursor});
+    if(el('monday').hidden) return;
+    for(const item of page.items){
+      const row=document.createElement('li'),link=document.createElement('a');
+      link.href=item.url;link.textContent=item.name;row.append(link);
+      if(item.email){
+        const prepare=document.createElement('button');
+        prepare.className='secondary';prepare.textContent='Prepare invite';
+        prepare.onclick=()=>{el('invite').elements.email.value=item.email;el('invite').elements.email.focus();};
+        row.append(prepare);
+      }
+      el('applications').append(row);
+    }
+    cursor=page.cursor;button.hidden=!cursor;button.textContent='Load more';
+    el('board-status').textContent=el('applications').children.length+' applications loaded.';
+  }catch(error){el('board-status').textContent=error.message;}
+  finally{button.disabled=false;}
 };
 api('session').then(()=>signedIn(true)).catch(()=>signedIn(false));

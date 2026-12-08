@@ -1,3 +1,4 @@
+import {promoterApplications} from './monday.mjs';
 import {sendCrewInvite} from './notifications.mjs';
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
@@ -114,6 +115,12 @@ export async function handleCrew(request,env) {
       requireValue(session && /^[0-9a-f]{64}$/.test(session),401,'Sign in as an admin.');
       const key=await digest(session);
       requireValue(await db.prepare('SELECT 1 FROM crew_access_sessions WHERE token=? AND expires>unixepoch()').bind(key).first(),401,'Admin session expired.');
+      if (action==='applications') {
+        requireValue(env.MONDAY_API_TOKEN,503,'The monday.com connection is unavailable.');
+        requireValue(!data.cursor || typeof data.cursor==='string',400,'Invalid page.');
+        try { return reply(await promoterApplications(env.MONDAY_API_TOKEN,data.cursor)); }
+        catch { return reply({error:'Could not load monday.com applications. Try again.'},502); }
+      }
       if (action==='promoters') {
         const {results}=await db.prepare(`SELECT roster.email,
           CASE WHEN u.email IS NULL THEN 'Pending' ELSE 'Activated' END AS status,
