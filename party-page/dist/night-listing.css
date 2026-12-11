@@ -39,7 +39,7 @@
   inset:14% 4% 7%;
   border:2px solid var(--ink);
   border-radius:50%;
-  background:#b2dbe7;
+  background:#a51d32;
   box-shadow:4px 5px var(--ink);
   transform:rotate(9deg);
 }
