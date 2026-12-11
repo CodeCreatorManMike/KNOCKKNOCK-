@@ -44,9 +44,9 @@ async function loadRoster(){
     title.textContent=member.email;
     const badge=document.createElement('b');
     badge.className=member.status==='Pending'?'pending':'activated';
-    badge.textContent=member.status;
+    badge.textContent=member.status==='Activated' ? 'Activated' : member.expired ? 'Link expired' : member.has_link ? 'Awaiting activation' : 'No confirmed invitation';
     const details=document.createElement('dl');
-    for(const [label,value] of [['Last invite',date(member.invited)],['Recorded invitations',member.invitations ?? 0],['Activated',date(member.activated)],['Last sign-in',date(member.last_login)]]){
+    for(const [label,value] of [['Last delivery attempt',date(member.attempted)],['Email status',({sending:'Sending',sent:'Accepted by Gmail',link:'Link only',failed:'Send failed',unconfirmed:'Send unconfirmed'})[member.delivery] || 'Not recorded'],['Last invite',date(member.invited)],['Recorded invitations',member.invitations ?? 0],['Activated',date(member.activated)],['Last sign-in',date(member.last_login)]]){
       const dt=document.createElement('dt'),dd=document.createElement('dd');
       dt.textContent=label;dd.textContent=value;details.append(dt,dd);
     }
@@ -67,8 +67,10 @@ submit(el('login'),async ()=>{
 });
 submit(el('invite'),async event=>{
   el('result').hidden=true;
-  const data=await api('invite',{email:el('invite').elements.email.value,send:event.submitter?.value==='email'});
-  el('message').textContent=data.message;el('link').value=data.link;el('result').hidden=false;await loadRoster();
+  try {
+    const data=await api('invite',{email:el('invite').elements.email.value,send:event.submitter?.value!=='link'});
+    el('message').textContent=data.message;el('link').value=data.link;el('result').hidden=false;
+  } finally { await loadRoster(); }
 });
 submit(el('assign'),async ()=>{
   const form=el('assign');
@@ -107,4 +109,9 @@ el('fetch-apps').onclick=async event=>{
   }catch(error){el('board-status').textContent=error.message;}
   finally{button.disabled=false;}
 };
+function refreshVisibleRoster(){
+  if(!document.hidden && !el('roster').hidden) loadRoster().catch(error=>el('message').textContent=error.message);
+}
+document.addEventListener('visibilitychange',refreshVisibleRoster);
+setInterval(refreshVisibleRoster,60000);
 api('session').then(()=>signedIn(true)).catch(()=>signedIn(false));

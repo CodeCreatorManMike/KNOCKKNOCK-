@@ -51,6 +51,9 @@ function setup(t) {
   const sqlite = new DatabaseSync(':memory:');
   t.after(() => sqlite.close());
   sqlite.exec(schema);
+  for (const file of ['crew-access-history.sql','crew-invite-delivery.sql']) {
+    sqlite.exec(readFileSync(new URL(file, import.meta.url), 'utf8'));
+  }
   const env = {
     DB: localD1(sqlite),
     CREW_BANK_KEY: randomBytes(32).toString('base64'),
@@ -176,4 +179,42 @@ test('organiser sales snapshots reconcile refunds and ignore retries and older r
   assert.ok(!(await update({ revision: 4, settled: 27 })).ok);
   assert.ok(!(await update({ revision: 4, url: 'https://example.org' })).ok);
   assert.equal((await profile()).events[0].url, sales.url);
+});
+
+test('admin email invite preserves previous access on Gmail rejection and records accepted branded mail', async t => {
+  const {call,sqlite}=setup(t);
+  const session=randomBytes(32).toString('hex');
+  sqlite.prepare('INSERT INTO crew_access_sessions VALUES(?,unixepoch()+3600)').run(createHash('sha256').update(session).digest('hex'));
+  const options={cookie:'__Host-crew-access='+session};
+  const issue=send=>call('access/invite',{email:alice,send},options);
+  const roster=async()=>(await (await call('access/promoters',{},options)).json()).promoters[0];
+  const manual=await (await issue(false)).json();
+  assert.equal((await roster()).delivery,'link');
+  const previous=sqlite.prepare('SELECT token FROM crew_invites').get().token;
+  let connected=false;
+  t.mock.method(globalThis,'fetch',async (url,request)=>{
+    if(url.includes('oauth2.googleapis.com')) return connected ? Response.json({access_token:'test'}) :
+      Response.json({error:'invalid_grant'},{status:400});
+    assert.equal(url,'https://www.googleapis.com/gmail/v1/users/me/messages/send');
+    const mime=Buffer.from(JSON.parse(request.body).raw,'base64url').toString();
+    assert.match(mime,/From: knockknockox@gmail.com/);
+    assert.ok(mime.includes('To: '+alice));
+    assert.match(mime,/multipart\/alternative/);
+    const html=Buffer.from(mime.split('Content-Type: text/html')[1].split('\r\n\r\n')[1].split('--knockknock-')[0],'base64').toString();
+    assert.match(html,/Activate my dashboard/);
+    assert.match(html,/crew\/#invite=/);
+    return Response.json({id:'test-message-id'});
+  });
+  const failure=await issue(true);
+  assert.equal(failure.status,502);
+  assert.match((await failure.json()).error,/Reconnect/);
+  assert.equal((await roster()).delivery,'failed');
+  assert.equal(sqlite.prepare('SELECT token FROM crew_invites').get().token,previous);
+  connected=true;
+  const sent=await (await issue(true)).json();
+  assert.notEqual(manual.link,sent.link);
+  assert.equal((await roster()).delivery,'sent');
+  assert.equal(sqlite.prepare('SELECT gmail_id FROM crew_invite_delivery').get().gmail_id,'test-message-id');
+  assert.ok((await call('register',{email:alice,password,invite:sent.link.split('=')[1]})).ok);
+  assert.equal((await roster()).status,'Activated');
 });

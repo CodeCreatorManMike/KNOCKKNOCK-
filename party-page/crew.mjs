@@ -124,9 +124,13 @@ export async function handleCrew(request,env) {
       if (action==='promoters') {
         const {results}=await db.prepare(`SELECT roster.email,
           CASE WHEN u.email IS NULL THEN 'Pending' ELSE 'Activated' END AS status,
-          h.invited,h.invitations,h.activated,
+          h.invited,h.invitations,h.activated,d.attempted,i.email IS NOT NULL AS has_link,
+          CASE WHEN d.state='sending' AND d.attempted<unixepoch()-300 THEN 'unconfirmed' ELSE d.state END AS delivery,
+          CASE WHEN i.token=d.issued_token AND d.expires<=unixepoch() THEN 1 ELSE 0 END AS expired,
           COALESCE(h.last_login,(SELECT MAX(expires)-604800 FROM crew_sessions WHERE user=roster.email)) AS last_login
-          FROM (SELECT email FROM crew_invites UNION SELECT email FROM crew_users) roster
+          FROM (SELECT email FROM crew_invites UNION SELECT email FROM crew_users UNION SELECT email FROM crew_invite_delivery) roster
+          LEFT JOIN crew_invite_delivery d ON d.email=roster.email
+          LEFT JOIN crew_invites i ON i.email=roster.email
           LEFT JOIN crew_users u ON u.email=roster.email
           LEFT JOIN crew_access_history h ON h.email=roster.email ORDER BY status DESC,roster.email`).all();
         return reply({promoters:results});
@@ -146,13 +150,34 @@ export async function handleCrew(request,env) {
       requireValue(emailOK(email) && /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email),400,'Enter one valid email address.');
       requireValue(!await db.prepare('SELECT 1 FROM crew_users WHERE email=?').bind(email).first(),409,'This promoter already has an account.');
       const invite=Date.now()+'-'+random();
-      await db.prepare('INSERT OR REPLACE INTO crew_invites VALUES(?,?)').bind(email,await digest(invite)).run();
+      const token=await digest(invite);
+      const reserved=await db.prepare(`INSERT INTO crew_invite_delivery(email,token,state,attempted)
+        VALUES(?,?,'sending',unixepoch()) ON CONFLICT(email) DO UPDATE SET
+        token=excluded.token,state='sending',attempted=excluded.attempted,gmail_id=NULL
+        WHERE state!='sending' OR attempted<unixepoch()-300`).bind(email,token).run();
+      requireValue(reserved.meta.changes,409,'An invitation is already being prepared for this address.');
       const link=(env.CREW_PUBLIC_ORIGIN || url.origin)+'/crew/#invite='+invite;
+      let gmailId=null;
       if(data.send===true) {
-        try { await sendCrewInvite(env,email,link); }
-        catch { return reply({link,message:'Email delivery could not be confirmed. Copy the invitation below to share it directly.'}); }
+        try { gmailId=await sendCrewInvite(env,email,link); }
+        catch(error) {
+          const rejected=/^(Reconnect the team Gmail|Could not connect to Gmail|Google API request failed: 4)/.test(error.message);
+          await db.prepare('UPDATE crew_invite_delivery SET state=? WHERE email=? AND token=?')
+            .bind(rejected?'failed':'unconfirmed',email,token).run();
+          const message=error.message.startsWith('Reconnect') ? error.message :
+            rejected ? 'Gmail did not send the invitation. Check the team Gmail connection and retry.' :
+            'Gmail did not confirm the send. Check Sent mail before retrying.';
+          return reply({error:message},502);
+        }
       }
-      return reply({link,message:data.send===true?'Invitation emailed to '+email+'.':'Invitation ready for '+email+'.'});
+      const issued=await db.batch([
+        db.prepare(`INSERT OR REPLACE INTO crew_invites SELECT email,token FROM crew_invite_delivery
+          WHERE email=? AND token=? AND NOT EXISTS (SELECT 1 FROM crew_users WHERE email=?)`).bind(email,token,email),
+        db.prepare('UPDATE crew_invite_delivery SET state=?,gmail_id=?,issued_token=token,expires=attempted+604800 WHERE email=? AND token=?')
+          .bind(gmailId?'sent':'link',gmailId,email,token)
+      ]);
+      requireValue(issued[0].meta.changes,409,'The promoter account or invitation changed. Refresh the roster.');
+      return reply({link,message:gmailId?'Gmail accepted the invitation for '+email+'.':'Invitation ready for '+email+'.'});
     }
     if(path==='help') {
       await limitAttempts(db,'help:'+(request.headers.get('CF-Connecting-IP') || 'local'));
@@ -177,12 +202,16 @@ export async function handleCrew(request,env) {
         requireValue(data.password.length>=12 && typeof data.invite==='string' && data.invite.length>=16,400,'Use your invite and a password of at least 12 characters.');
         if (/^\d{13}-/.test(data.invite)) requireValue(Date.now()-Number(data.invite.slice(0,13))<=604800000,403,'Invitation expired. Ask the team for a new link.');
         const invite=await digest(data.invite),salt=random();
-        const grant=await db.prepare('SELECT 1 FROM crew_invites WHERE email=? AND token=?').bind(email,invite).first();
+        // Gmail may accept a send before its response reaches the Worker.
+        const grants=`SELECT email FROM crew_invites WHERE email=? AND token=?
+          UNION SELECT email FROM crew_invite_delivery WHERE email=? AND token=?
+          AND state IN ('sending','unconfirmed') AND attempted>unixepoch()-604800`;
+        const grant=await db.prepare(grants).bind(email,invite,email,invite).first();
         requireValue(grant,403,'Check your invitation and email.');
         const hash=await passwordHash(data.password,salt);
         const inserted=await db.batch([
-          db.prepare('INSERT OR IGNORE INTO crew_users SELECT email,?,? FROM crew_invites WHERE email=? AND token=?').bind(salt,hash,email,invite),
-          db.prepare('DELETE FROM crew_invites WHERE email=? AND token=?').bind(email,invite)
+          db.prepare(`INSERT OR IGNORE INTO crew_users SELECT email,?,? FROM (${grants})`).bind(salt,hash,email,invite,email,invite),
+          db.prepare('DELETE FROM crew_invites WHERE email=? AND EXISTS (SELECT 1 FROM crew_users WHERE email=?)').bind(email,email)
         ]);
         requireValue(inserted[0].meta.changes,409,'Account already registered or invite used.');
       } else await checkPassword(db,email,data.password);

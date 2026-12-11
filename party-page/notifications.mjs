@@ -12,7 +12,11 @@ async function accessToken(env) {
       refresh_token: env.GOOGLE_REFRESH_TOKEN, grant_type: "refresh_token",
     }),
   });
-  if (!response.ok) throw new Error("Google authorisation failed: " + response.status);
+  if (!response.ok) {
+    const details = await response.json().catch(() => ({}));
+    const reason = ['invalid_grant','invalid_client','unauthorized_client'].includes(details.error) ? details.error : response.status;
+    throw new Error('Google authorisation failed: ' + reason);
+  }
   return (await response.json()).access_token;
 }
 
@@ -43,12 +47,22 @@ async function mail(token, subject, text, attachment, recipient = TEAM, html) {
     "Content-Transfer-Encoding: base64", "", base64(attachment).match(/.{1,76}/g).join("\r\n"));
   lines.push("--" + boundary + "--");
   const raw = base64(lines.join("\r\n")).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-  await google(token, "/gmail/v1/users/me/messages/send", {method:"POST", body:JSON.stringify({raw})});
+  return google(token, "/gmail/v1/users/me/messages/send", {method:"POST", body:JSON.stringify({raw})});
 }
 
 export async function sendCrewInvite(env,email,link) {
   const {text,html}=promoterInvitation(email,link);
-  await mail(await accessToken(env), 'You made the Knock Knock promoter crew',text,null,email,html);
+  let token;
+  try { token = await accessToken(env); }
+  catch (error) {
+    console.error(error.message.startsWith('Google authorisation failed:') ? error.message : 'Google token request unavailable');
+    throw new Error(/invalid_grant|invalid_client|unauthorized_client/.test(error.message)
+      ? 'Reconnect the team Gmail account. Google rejected its saved authorisation.'
+      : 'Could not connect to Gmail. Please retry.');
+  }
+  const result = await mail(token, 'You made the Knock Knock promoter crew',text,null,email,html);
+  if (!result?.id) throw new Error('Gmail did not confirm the send.');
+  return result.id;
 }
 
 async function meeting(token, row, data) {
