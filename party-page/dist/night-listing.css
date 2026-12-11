@@ -25,7 +25,7 @@
 }
 .festival .events-heading h2 {transform:scale(1.13,1.24)}
 .bside {padding-bottom:clamp(28px,4.5vw,76px)}
-.promoter-feature {background:#f9e6b9;color:var(--ink)}
+.promoter-feature {background:#f7c7dc;color:var(--ink)}
 .promoter-stage {
   position:relative;
   isolation:isolate;
@@ -44,7 +44,21 @@
   transform:rotate(9deg);
 }
 .promoter-art {display:block;width:100%;height:clamp(270px,31vw,445px);object-fit:contain}
-.promoter-feature .promoter-stamp {color:var(--ink);background:#ffc9de}
+.promoter-feature .promoter-ticket {
+  display:inline-flex;
+  align-items:center;
+  gap:1em;
+  padding:0 0 0 1em;
+  background:#ffdf78;
+  border-radius:5px;
+  transform:rotate(-2deg);
+}
+.promoter-ticket b {padding:.85em;border-left:2px dashed currentColor}
+.promoter-ticket:is(:hover,:focus-visible) {transform:rotate(0);box-shadow:2px 3px var(--ink)}
+@media(min-width:701px) {
+  .promoter-stage {width:min(100%,30rem)}
+  .promoter-art {height:clamp(330px,40vw,580px)}
+}
 @media (prefers-reduced-motion:no-preference) {
   .on-stage .promoter-art {animation:ticket-step .85s ease-out;transform-origin:50% 91%}
   .follow-links .social-link:is(:hover,:focus-visible) .social-icon {animation:social-hop .52s ease-out}
