@@ -80,6 +80,47 @@ async function admin(action,data,db,env) {
   requireValue(row.status==='pending' && row.bank,409,'Bank details have been cleared for this transfer.');
   return reply(await bankCipher(env,'decrypt',row.bank,row.id));
 }
+async function finishInvite(env,email,invite,token,origin,send) {
+  const db=env.DB;
+  const link=origin+'/crew/#invite='+invite;
+  let gmailId=null;
+  if(send) {
+    try { gmailId=await sendCrewInvite(env,email,link); }
+    catch(error) {
+      const rejected=/^(Reconnect the team Gmail|Could not connect to Gmail|Google API request failed: 4)/.test(error.message);
+      await db.prepare('UPDATE crew_invite_delivery SET state=? WHERE email=? AND token=?')
+        .bind(rejected?'failed':'unconfirmed',email,token).run();
+      const message=error.message.startsWith('Reconnect') ? error.message :
+        rejected ? 'Gmail did not send the invitation. Check the team Gmail connection and retry.' :
+        'Gmail did not confirm the send. Check Sent mail before retrying.';
+      return reply({error:message},502);
+    }
+  }
+  const issued=await db.batch([
+    db.prepare(`INSERT OR REPLACE INTO crew_invites SELECT email,token FROM crew_invite_delivery
+      WHERE email=? AND token=? AND NOT EXISTS (SELECT 1 FROM crew_users WHERE email=?)`).bind(email,token,email),
+    db.prepare('UPDATE crew_invite_delivery SET state=?,gmail_id=?,issued_token=token,expires=attempted+604800 WHERE email=? AND token=?')
+      .bind(gmailId?'sent':'link',gmailId,email,token)
+  ]);
+  requireValue(issued[0].meta.changes,409,'The promoter account or invitation changed. Refresh the roster.');
+  return reply({link,message:gmailId?'Gmail accepted the invitation for '+email+'.':'Invitation ready for '+email+'.'});
+}
+
+// Only explicitly queued, previously rejected sends are eligible for recovery.
+export async function sendQueuedInvites(env) {
+  if (!env.CREW_PUBLIC_ORIGIN) return;
+  const {results}=await env.DB.prepare(`SELECT email,token FROM crew_invite_delivery
+    WHERE state='queued' AND NOT EXISTS (SELECT 1 FROM crew_users WHERE email=crew_invite_delivery.email)
+    ORDER BY attempted LIMIT 5`).all();
+  for (const previous of results) {
+    const invite=Date.now()+'-'+random(), token=await digest(invite);
+    const claimed=await env.DB.prepare(`UPDATE crew_invite_delivery SET token=?,state='sending',attempted=unixepoch()
+      WHERE email=? AND token=? AND state='queued'
+      AND NOT EXISTS (SELECT 1 FROM crew_users WHERE email=?)`)
+      .bind(token,previous.email,previous.token,previous.email).run();
+    if (claimed.meta.changes) await finishInvite(env,previous.email,invite,token,env.CREW_PUBLIC_ORIGIN,true);
+  }
+}
 export async function handleCrew(request,env) {
   try {
     const url=new URL(request.url), path=url.pathname.slice('/api/crew/'.length), db=env.DB;
@@ -156,28 +197,7 @@ export async function handleCrew(request,env) {
         token=excluded.token,state='sending',attempted=excluded.attempted,gmail_id=NULL
         WHERE state!='sending' OR attempted<unixepoch()-300`).bind(email,token).run();
       requireValue(reserved.meta.changes,409,'An invitation is already being prepared for this address.');
-      const link=(env.CREW_PUBLIC_ORIGIN || url.origin)+'/crew/#invite='+invite;
-      let gmailId=null;
-      if(data.send===true) {
-        try { gmailId=await sendCrewInvite(env,email,link); }
-        catch(error) {
-          const rejected=/^(Reconnect the team Gmail|Could not connect to Gmail|Google API request failed: 4)/.test(error.message);
-          await db.prepare('UPDATE crew_invite_delivery SET state=? WHERE email=? AND token=?')
-            .bind(rejected?'failed':'unconfirmed',email,token).run();
-          const message=error.message.startsWith('Reconnect') ? error.message :
-            rejected ? 'Gmail did not send the invitation. Check the team Gmail connection and retry.' :
-            'Gmail did not confirm the send. Check Sent mail before retrying.';
-          return reply({error:message},502);
-        }
-      }
-      const issued=await db.batch([
-        db.prepare(`INSERT OR REPLACE INTO crew_invites SELECT email,token FROM crew_invite_delivery
-          WHERE email=? AND token=? AND NOT EXISTS (SELECT 1 FROM crew_users WHERE email=?)`).bind(email,token,email),
-        db.prepare('UPDATE crew_invite_delivery SET state=?,gmail_id=?,issued_token=token,expires=attempted+604800 WHERE email=? AND token=?')
-          .bind(gmailId?'sent':'link',gmailId,email,token)
-      ]);
-      requireValue(issued[0].meta.changes,409,'The promoter account or invitation changed. Refresh the roster.');
-      return reply({link,message:gmailId?'Gmail accepted the invitation for '+email+'.':'Invitation ready for '+email+'.'});
+      return await finishInvite(env,email,invite,token,env.CREW_PUBLIC_ORIGIN || url.origin,data.send===true);
     }
     if(path==='help') {
       await limitAttempts(db,'help:'+(request.headers.get('CF-Connecting-IP') || 'local'));

@@ -46,7 +46,7 @@ async function loadRoster(){
     badge.className=member.status==='Pending'?'pending':'activated';
     badge.textContent=member.status==='Activated' ? 'Activated' : member.expired ? 'Link expired' : member.has_link ? 'Awaiting activation' : 'No confirmed invitation';
     const details=document.createElement('dl');
-    for(const [label,value] of [['Last delivery attempt',date(member.attempted)],['Email status',({sending:'Sending',sent:'Accepted by Gmail',link:'Link only',failed:'Send failed',unconfirmed:'Send unconfirmed'})[member.delivery] || 'Not recorded'],['Last invite',date(member.invited)],['Recorded invitations',member.invitations ?? 0],['Activated',date(member.activated)],['Last sign-in',date(member.last_login)]]){
+    for(const [label,value] of [['Last delivery attempt',date(member.attempted)],['Email status',({queued:'Queued for retry',sending:'Sending',sent:'Accepted by Gmail',link:'Link only',failed:'Send failed',unconfirmed:'Send unconfirmed'})[member.delivery] || 'Not recorded'],['Last invite',date(member.invited)],['Recorded invitations',member.invitations ?? 0],['Activated',date(member.activated)],['Last sign-in',date(member.last_login)]]){
       const dt=document.createElement('dt'),dd=document.createElement('dd');
       dt.textContent=label;dd.textContent=value;details.append(dt,dd);
     }

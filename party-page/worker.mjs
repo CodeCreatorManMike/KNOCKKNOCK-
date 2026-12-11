@@ -1,4 +1,4 @@
-import { handleCrew } from './crew.mjs';
+import { handleCrew, sendQueuedInvites } from './crew.mjs';
 import { syncCrewPayouts } from './crew-monday.mjs';
 import { syncMonday } from './monday.mjs';
 import { runScheduled } from "./notifications.mjs";
@@ -51,7 +51,7 @@ const londonClock = new Intl.DateTimeFormat("sv-SE", {
 
 export default {
   async scheduled(event, env) {
-    await Promise.all([runScheduled(event, env), syncMonday(env), syncCrewPayouts(env)]);
+    await Promise.all([sendQueuedInvites(env), runScheduled(event, env), syncMonday(env), syncCrewPayouts(env)]);
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
