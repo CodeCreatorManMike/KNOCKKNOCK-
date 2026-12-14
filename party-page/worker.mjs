@@ -54,6 +54,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/crew/")) return handleCrew(request, env);
     if (url.pathname === "/crew" || url.pathname === "/crew/") url.pathname = "/crew/index.html";
+    if (url.pathname === "/crew/finance" || url.pathname === "/crew/finance/") url.pathname = "/crew/finance.html";
     if (request.method !== "POST") {
       if (url.pathname === "/") url.pathname = "/index.html";
       return env.ASSETS.fetch(new Request(url, request));
