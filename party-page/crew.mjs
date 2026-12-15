@@ -1,4 +1,5 @@
 import {promoterApplications} from './monday.mjs';
+import {operations} from './crew-operations.mjs';
 import {sendCrewInvite} from './notifications.mjs';
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
@@ -156,6 +157,10 @@ export async function handleCrew(request,env) {
       requireValue(session && /^[0-9a-f]{64}$/.test(session),401,'Sign in as an admin.');
       const key=await digest(session);
       requireValue(await db.prepare('SELECT 1 FROM crew_access_sessions WHERE token=? AND expires>unixepoch()').bind(key).first(),401,'Admin session expired.');
+      if (action.startsWith('ops-')) {
+        const result=await operations(action.slice(4),data,db,env);
+        return result || reply({error:'Unknown action.'},404);
+      }
       if (action==='applications') {
         requireValue(env.MONDAY_API_TOKEN,503,'The monday.com connection is unavailable.');
         requireValue(!data.cursor || typeof data.cursor==='string',400,'Invalid page.');
@@ -184,6 +189,13 @@ export async function handleCrew(request,env) {
       if (action==='assign') {
         const email=normalEmail(data.email);
         requireValue(await db.prepare('SELECT 1 FROM crew_users WHERE email=?').bind(email).first(),404,'This email has no registered promoter account.');
+        const existing=await db.prepare('SELECT 1 FROM crew_links WHERE user=? AND event=?').bind(email,data.event).first();
+        if(existing) {
+          let link; try { link=new URL(data.url); } catch { throw new RequestError(400,'Enter the assigned FIXR link.'); }
+          requireValue(link.protocol==='https:' && /(^|\.)fixr\.co$/.test(link.hostname) && !link.username && !link.password,400,'Enter the assigned HTTPS FIXR link.');
+          await db.prepare('UPDATE crew_links SET url=? WHERE user=? AND event=?').bind(link.href,email,data.event).run();
+          return reply({updated:true});
+        }
         return await admin('sales',{email,event:data.event,name:data.name,url:data.url,sold:0,settled:0,revision:0},db,env);
       }
       requireValue(action==='invite',404,'Unknown action.');
@@ -255,7 +267,8 @@ export async function handleCrew(request,env) {
         db.prepare('SELECT available FROM crew_balance WHERE email=?').bind(email),
         db.prepare('SELECT amount,status,created FROM crew_payouts WHERE user=? ORDER BY created DESC').bind(email)
       ]);
-      return reply({email,events:events.results,available:Math.max(0,balance.results[0].available),payouts:payouts.results});
+      const assets=await db.prepare('SELECT event,event_name,title,kind,content FROM ops_assets WHERE visible=1 ORDER BY event_name,title').all();
+      return reply({email,events:events.results,assets:assets.results,available:Math.max(0,balance.results[0].available),payouts:payouts.results});
     }
     if(path==='payout') {
       await checkPassword(db,email,data.password);

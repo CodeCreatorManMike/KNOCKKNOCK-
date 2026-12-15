@@ -157,6 +157,15 @@ function renderAccount(data) {
     status.textContent = p.status; row.append(amt, time, status); return row;
   }));
   if (!data.payouts.length) { const row = document.createElement('li'); row.textContent = 'No cash-outs yet.'; $('history').append(row); }
+  const assets = data.assets || [];
+  $('campaign-assets').replaceChildren(...assets.map(asset => {
+    const row=document.createElement('article'), title=document.createElement('h3'), content=document.createElement(asset.kind==='message'?'p':'a');
+    title.textContent=asset.event_name+' · '+asset.title;
+    if(asset.kind==='message') { content.textContent=asset.content; content.style.whiteSpace='pre-wrap'; }
+    else { const link=eventLink(asset.content); if(link) { content.href=link; content.target='_blank'; content.rel='noopener noreferrer'; content.textContent=asset.kind==='story'?'Open story asset ↗':'Open asset ↗'; } }
+    row.append(title,content); return row;
+  }));
+  $('assets-empty').hidden=assets.length>0;
   renderProgress(previous);
 }
 async function refresh() {

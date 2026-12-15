@@ -33,5 +33,22 @@
     "attendance": "text_mm9qdk2d",
     "barriers": "text_mm9qp0k9",
     "improvement": "text_mm9q488s"
+  },
+  "dj": {
+    "board": "5110041305",
+    "group": "topics",
+    "columns": {
+      "received": "date_mm9z12vp",
+      "email": "email_mm9zx28b",
+      "mobile": "phone_mm9zm3qb",
+      "instagram": "text_mm9zxnzr",
+      "instagram_followers": "numeric_mm9ztryp",
+      "tiktok": "text_mm9zadt3",
+      "tiktok_followers": "numeric_mm9z24zn",
+      "snapchat": "text_mm9zazp2",
+      "snapchat_followers": "numeric_mm9zw3q3",
+      "source": "text_mm9zash6",
+      "details": "long_text_mm9z1nnx"
+    }
   }
 }

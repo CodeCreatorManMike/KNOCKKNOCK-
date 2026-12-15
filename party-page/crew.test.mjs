@@ -51,7 +51,7 @@ function setup(t) {
   const sqlite = new DatabaseSync(':memory:');
   t.after(() => sqlite.close());
   sqlite.exec(schema);
-  for (const file of ['crew-access-history.sql','crew-invite-delivery.sql']) {
+  for (const file of ['crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql']) {
     sqlite.exec(readFileSync(new URL(file, import.meta.url), 'utf8'));
   }
   const env = {
@@ -217,4 +217,17 @@ test('admin email invite preserves previous access on Gmail rejection and record
   assert.equal(sqlite.prepare('SELECT gmail_id FROM crew_invite_delivery').get().gmail_id,'test-message-id');
   assert.ok((await call('register',{email:alice,password,invite:sent.link.split('=')[1]})).ok);
   assert.equal((await roster()).status,'Activated');
+});
+
+test('campaign assets are private until visible and only admin sessions can change them', async t => {
+  const {sqlite,call,join}=setup(t);
+  const cookie=await join(alice);
+  sqlite.prepare("INSERT INTO ops_assets VALUES ('a','event-1','Night Shift','Story','story','https://example.org/story',0)").run();
+  let profile=await (await call('me',undefined,{cookie})).json();
+  assert.deepEqual(profile.assets,[]);
+  assert.equal((await call('access/ops-asset-save',{event:'event-1',event_name:'Night Shift',title:'Story',kind:'story',content:'https://example.org/story',visible:true})).status,401);
+  sqlite.prepare("UPDATE ops_assets SET visible=1 WHERE id='a'").run();
+  profile=await (await call('me',undefined,{cookie})).json();
+  assert.equal(profile.assets.length,1);
+  assert.equal(profile.assets[0].title,'Story');
 });

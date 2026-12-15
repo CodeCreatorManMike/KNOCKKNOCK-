@@ -1,117 +1,26 @@
-const el=id=>document.getElementById(id);
-function signedIn(active){
-  cursor=null;
-  el('applications').replaceChildren();
-  el('board-status').textContent='';
-  el('monday').hidden=!active;
-  el('fetch-apps').textContent='Load applications';
-  el('fetch-apps').hidden=false;
-  el('roster').hidden=!active;
-  el('members').replaceChildren();
-  if(active) loadRoster().catch(error=>el('message').textContent=error.message);
-  el('login').hidden=active;
-  el('invite').hidden=!active;
-  el('assign').hidden=!active;
-  if (!active) el('assign').reset();
-  el('logout').hidden=!active;
-  el('result').hidden=true;
-  el('link').value='';
+const $=id=>document.getElementById(id), view=$('view');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p=new URLSearchParams(location.search), page=p.get('page')||'promoters';
+let roster=[],overview={},assets=[],slots=[],venues=[],djs=[];
+async function api(action,data={}){const r=await fetch('/api/crew/access/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'});const d=await r.json();if(r.status===401){$('workspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;}if(!r.ok)throw Error(d.error||'Please try again.');return d;}
+const op=(action,data)=>api('ops-'+action,data);
+function form(id,fn){$(id).onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;$('message').textContent='';try{await fn(Object.fromEntries(new FormData(e.currentTarget)),e);}catch(err){$('message').textContent=err.message;}finally{b.disabled=false;}};}
+const head=(k,title,description)=>`<div class="heading"><div><span class="eyebrow">${k} / BACKSTAGE</span><h1>${title}</h1><p>${description}</p></div></div>`;
+const input=(label,name,value='',type='text',extra='')=>`<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
+const textArea=(label,name,value='')=>`<label>${label}<textarea name="${name}">${esc(value)}</textarea></label>`;
+const tier=(email)=>{const sold=Number(overview.sales?.find(x=>x.user===email)?.sold||0),manual=overview.overrides?.find(x=>x.email===email)?.tier_override;return {sold,manual,level:manual||1+(overview.thresholds||[10,25,50]).filter(x=>sold>=x).length};};
+async function promoters(){
+ const [r,o]=await Promise.all([api('promoters'),op('overview')]);roster=r.promoters;overview=o;
+ const email=p.get('email'),member=roster.find(x=>x.email===email);
+ if(email&&member){const t=tier(email);view.innerHTML=head('PROMOTERS',esc(email),'Promoter profile · '+(member.status==='Activated'?'Onboarded':'Not onboarded'))+`<a href="?page=promoters">← All promoters</a><div class="grid"><div class="stat"><span>Lifetime tickets</span><strong>${t.sold}</strong></div><div class="stat"><span>Current tier ${t.manual?'· manual':'· automatic'}</span><strong>0${t.level}</strong></div></div><section class="panel"><h2>Tier assignment</h2><form id="tier-form" class="inline-form"><label>Tier<select name="tier"><option value="">Automatic based on sales</option>${[1,2,3,4].map(n=>`<option value="${n}" ${t.manual===n?'selected':''}>Tier ${n}</option>`).join('')}</select></label><button class="primary">Save tier</button></form></section><section class="panel"><h2>Personal ticket link</h2><p>Assign a FIXR link to an onboarded promoter. Saving an existing event replaces its link while preserving sales.</p><form id="assign" class="inline-form">${input('Event ID','event','','text','required pattern="[a-zA-Z0-9_-]+"')}${input('Event name','name','','text','required maxlength="160"')}${input('Unique FIXR URL','url','','url','required')}<button class="primary">Assign link</button></form></section>`;
+ form('tier-form',async d=>{await op('tier',{email,tier:d.tier?Number(d.tier):null});$('message').textContent='Tier saved.';await promoters();});form('assign',async d=>{const result=await api('assign',{...d,email});$('message').textContent=result.updated?'Link assigned to their dashboard.':'Link was not updated.';});return;}
+ const filter=p.get('filter')||'all',activated=roster.filter(x=>x.status==='Activated').length, shown=roster.filter(x=>filter==='all'||(filter==='onboarded')===(x.status==='Activated'));
+ view.innerHTML=head('PEOPLE','Promoters<span style="color:#e83c32">.</span>','Your crew, their progress and everything they need to sell.')+`<div class="grid"><a class="stat" href="?page=promoters"><span>All promoters</span><strong>${roster.length}</strong></a><a class="stat" href="?page=promoters&filter=onboarded"><span>Onboarded ↗</span><strong>${activated}</strong></a><a class="stat" href="?page=promoters&filter=pending"><span>Not onboarded ↗</span><strong>${roster.length-activated}</strong></a></div><section class="panel"><div class="toolbar"><h2>${filter==='all'?'All promoters':filter==='onboarded'?'Onboarded':'Not onboarded'}</h2><a href="?page=promoters">Show all</a></div><div class="list">${shown.map(m=>{const t=tier(m.email);return `<div class="row"><div><strong>${esc(m.email)}</strong><p class="muted">${t.sold} tickets · Tier ${t.level}${t.manual?' · manual':''}</p></div><span class="pill ${m.status==='Activated'?'good':''}">${m.status==='Activated'?'Onboarded':m.expired?'Invite expired':'Not onboarded'}</span><a href="?page=promoters&email=${encodeURIComponent(m.email)}">View profile →</a></div>`}).join('')||'<p class="muted">No promoters in this list yet.</p>'}</div></section><section class="panel"><h2>Invite a promoter</h2><p>Invitations last seven days. A new invitation replaces the previous link.</p><form id="invite" class="inline-form">${input('Email address','email','','email','required')}<button class="primary" name="send" value="yes">Email invitation</button><button class="secondary" name="send" value="no">Create link only</button></form><div id="invite-result"></div></section><section class="panel"><h2>Automatic tier thresholds</h2><p>Lifetime tickets sold. Tier 1 starts at zero; a manual assignment overrides these thresholds.</p><form id="thresholds" class="inline-form">${overview.thresholds.map((n,i)=>input('Tier '+(i+2)+' starts at','t'+i,n,'number','required min="1" max="1000000"')).join('')}<button class="secondary">Save thresholds</button></form></section><section class="panel"><h2>monday.com applications</h2><button id="applications" class="secondary">Load applications</button><div id="app-list" class="list"></div></section>`;
+ form('invite',async(d,e)=>{const r=await api('invite',{email:d.email,send:e.submitter.value==='yes'});$('invite-result').innerHTML=`<p>${esc(r.message)}</p>${input('Invitation link','link',r.link,'text','readonly')}`;});form('thresholds',async d=>{await op('tiers',{thresholds:[+d.t0,+d.t1,+d.t2]});$('message').textContent='Thresholds saved.';await promoters();});$('applications').onclick=async()=>{try{let cursor=null,items=[];do{const r=await api('applications',{cursor});items.push(...r.items);cursor=r.cursor;}while(cursor&&items.length<500);$('app-list').innerHTML=items.map(x=>`<div class="row"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a><span>${esc(x.email)}</span></div>`).join('')||'<p>No applications found.</p>';}catch(e){$('message').textContent=e.message;}};
 }
-async function api(action,data={}){
-  const response=await fetch('/api/crew/access/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'});
-  const result=await response.json();
-  if(response.status===401) signedIn(false);
-  if(!response.ok) throw new Error(result.error || 'Please try again.');
-  return result;
-}
-function submit(form,work){
-  form.onsubmit=async event=>{
-    event.preventDefault();
-    const buttons=form.querySelectorAll('button');
-    buttons.forEach(button=>button.disabled=true);
-    el('message').textContent='';
-    try{await work(event);}catch(error){el('message').textContent=error.message;}
-    finally{buttons.forEach(button=>button.disabled=false);}
-  };
-}
-const date=value=>value ? new Date(value*1000).toLocaleString('en-GB') : 'Not recorded';
-async function loadRoster(){
-  const {promoters}=await api('promoters');
-  if(el('roster').hidden) return;
-  el('members').replaceChildren(...promoters.map(member=>{
-    const row=document.createElement('article');
-    const title=document.createElement('strong');
-    title.textContent=member.email;
-    const badge=document.createElement('b');
-    badge.className=member.status==='Pending'?'pending':'activated';
-    badge.textContent=member.status==='Activated' ? 'Activated' : member.expired ? 'Link expired' : member.has_link ? 'Awaiting activation' : 'No confirmed invitation';
-    const details=document.createElement('dl');
-    for(const [label,value] of [['Last delivery attempt',date(member.attempted)],['Email status',({queued:'Queued for retry',sending:'Sending',sent:'Accepted by Gmail',link:'Link only',failed:'Send failed',unconfirmed:'Send unconfirmed'})[member.delivery] || 'Not recorded'],['Last invite',date(member.invited)],['Recorded invitations',member.invitations ?? 0],['Activated',date(member.activated)],['Last sign-in',date(member.last_login)]]){
-      const dt=document.createElement('dt'),dd=document.createElement('dd');
-      dt.textContent=label;dd.textContent=value;details.append(dt,dd);
-    }
-    row.append(badge,title,details);
-    if(member.status==='Pending'){
-      const button=document.createElement('button');
-      button.className='secondary';button.textContent='Prepare replacement invite';
-      button.onclick=()=>{el('invite').elements.email.value=member.email;el('invite').querySelector('button').focus();};
-      row.append(button);
-    }
-    return row;
-  }));
-  if(!promoters.length) el('members').textContent='No promoters yet.';
-}
-submit(el('login'),async ()=>{
-  await api('login',{password:el('login').elements.password.value});
-  el('login').reset();signedIn(true);el('invite').elements.email.focus();
-});
-submit(el('invite'),async event=>{
-  el('result').hidden=true;
-  try {
-    const data=await api('invite',{email:el('invite').elements.email.value,send:event.submitter?.value!=='link'});
-    el('message').textContent=data.message;el('link').value=data.link;el('result').hidden=false;
-  } finally { await loadRoster(); }
-});
-submit(el('assign'),async ()=>{
-  const form=el('assign');
-  const result=await api('assign',Object.fromEntries(new FormData(form)));
-  el('message').textContent=result.updated?'Ticket link assigned. The promoter can now copy it from their dashboard.':'This promoter already has a link for this event.';
-  if(result.updated) form.reset();
-});
-el('copy').onclick=async ()=>{
-  try{await navigator.clipboard.writeText(el('link').value);el('message').textContent='Invitation copied.';}
-  catch{el('link').select();el('message').textContent='Copy the selected link.';}
-};
-el('logout').onclick=async ()=>{
-  try{await api('logout');signedIn(false);el('message').textContent='Signed out.';}
-  catch(error){el('message').textContent=error.message;}
-};
-let cursor=null;
-el('fetch-apps').onclick=async event=>{
-  const button=event.currentTarget;
-  button.disabled=true;
-  try{
-    const page=await api('applications',{cursor});
-    if(el('monday').hidden) return;
-    for(const item of page.items){
-      const row=document.createElement('li'),link=document.createElement('a');
-      link.href=item.url;link.textContent=item.name;row.append(link);
-      if(item.email){
-        const prepare=document.createElement('button');
-        prepare.className='secondary';prepare.textContent='Prepare invite';
-        prepare.onclick=()=>{el('invite').elements.email.value=item.email;el('invite').elements.email.focus();};
-        row.append(prepare);
-      }
-      el('applications').append(row);
-    }
-    cursor=page.cursor;button.hidden=!cursor;button.textContent='Load more';
-    el('board-status').textContent=el('applications').children.length+' applications loaded.';
-  }catch(error){el('board-status').textContent=error.message;}
-  finally{button.disabled=false;}
-};
-function refreshVisibleRoster(){
-  if(!document.hidden && !el('roster').hidden) loadRoster().catch(error=>el('message').textContent=error.message);
-}
-document.addEventListener('visibilitychange',refreshVisibleRoster);
-setInterval(refreshVisibleRoster,60000);
-api('session').then(()=>signedIn(true)).catch(()=>signedIn(false));
+async function assetPage(){assets=(await op('assets')).assets;const selected=assets.find(x=>x.id===p.get('id'))||{};view.innerHTML=head('CAMPAIGNS','Event assets<span style="color:#e83c32">.</span>','Build the kit for each event and choose what promoters can see.')+`<section class="panel"><h2>${selected.id?'Edit asset':'Add an asset'}</h2><p>Use an HTTPS link to a hosted story or file, or paste a message. Visible assets appear on every promoter dashboard.</p><form id="asset" class="inline-form"><input type="hidden" name="id" value="${esc(selected.id||'')}">${input('Event ID','event',selected.event,'text','required pattern="[a-zA-Z0-9_-]+"')}${input('Event name','event_name',selected.event_name,'text','required')}${input('Asset title','title',selected.title,'text','required')}<label>Type<select name="kind">${['story','message','other'].map(x=>`<option ${selected.kind===x?'selected':''}>${x}</option>`).join('')}</select></label>${textArea('HTTPS file link or message','content',selected.content)}<label><span>Visibility</span><select name="visible"><option value="0">Hidden</option><option value="1" ${selected.visible?'selected':''}>Visible to promoters</option></select></label><button class="primary">Save asset</button></form></section><section class="panel"><h2>Campaign library</h2><div class="list">${assets.map(a=>`<div class="row"><div><strong>${esc(a.event_name)} · ${esc(a.title)}</strong><p class="muted">${esc(a.kind)} · ${a.visible?'Visible':'Hidden'}</p></div><div><a href="?page=assets&id=${encodeURIComponent(a.id)}">Edit</a> <button class="plain" data-delete-asset="${esc(a.id)}">Delete</button></div></div>`).join('')||'<p>No assets added yet.</p>'}</div></section>`;form('asset',async d=>{await op('asset-save',{...d,visible:d.visible==='1'});location.href='?page=assets';});view.querySelectorAll('[data-delete-asset]').forEach(b=>b.onclick=async()=>{if(confirm('Delete this asset?')){await op('asset-delete',{id:b.dataset.deleteAsset});await assetPage();}});}
+async function djPage(){let cursor=null;djs=[];do{const r=await op('djs',{cursor});djs.push(...r.items);cursor=r.cursor;}while(cursor&&djs.length<1000);slots=(await op('slots')).slots;const selected=slots.find(s=>s.id===p.get('id'))||{};view.innerHTML=head('LINEUP','DJs<span style="color:#e83c32">.</span>','Contacts from monday.com, with editable event set times.')+`<section class="panel"><h2>${selected.id?'Edit set time':'Schedule a set'}</h2><form id="slot" class="inline-form"><input type="hidden" name="id" value="${esc(selected.id||'')}"><label>DJ<select name="dj_id" required><option value="">Choose a DJ</option>${djs.map(d=>`<option value="${esc(d.id)}" ${d.id===selected.dj_id?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label>${input('Event','event',selected.event,'text','required')}${input('Start','start',selected.start,'datetime-local','required')}${input('End','end',selected.end,'datetime-local','required')}<button class="primary">Save set</button></form></section><section class="panel"><h2>Event schedule</h2><div class="list">${slots.map(s=>`<div class="row"><div><strong>${esc(s.event)} · ${esc(s.dj_name)}</strong><p>${esc(s.start.replace('T',' '))} → ${esc(s.end.replace('T',' '))}</p></div><div><a href="?page=djs&id=${encodeURIComponent(s.id)}">Edit</a> <button class="plain" data-delete-slot="${esc(s.id)}">Delete</button></div></div>`).join('')||'<p>No set times scheduled yet.</p>'}</div></section><section class="panel"><h2>DJ contacts · ${djs.length}</h2><div class="list">${djs.map(d=>`<div class="row"><div><strong>${esc(d.name)}</strong><p class="muted">${esc(Object.values(d.fields).filter(Boolean).join(' · '))}</p></div><a href="${esc(d.url)}" target="_blank" rel="noopener">Open in monday ↗</a></div>`).join('')||'<p>No DJ contacts found.</p>'}</div></section>`;form('slot',async d=>{const dj=djs.find(x=>x.id===d.dj_id);await op('slot-save',{...d,dj_name:dj?.name});location.href='?page=djs';});view.querySelectorAll('[data-delete-slot]').forEach(b=>b.onclick=async()=>{if(confirm('Delete this set time?')){await op('slot-delete',{id:b.dataset.deleteSlot});await djPage();}});}
+async function fansPage(){const data=await op('fans');view.innerHTML=head('AUDIENCE','Fans<span style="color:#e83c32">.</span>','See the audience we can currently account for.')+`<div class="grid"><div class="stat"><span>Website email sign-ups</span><strong>${data.newsletter.length}</strong></div><div class="stat"><span>Tickets attributed to promoters</span><strong>${data.promoter_sales}</strong><small>Reported sales; not all event tickets</small></div><div class="stat"><span>FIXR audience</span><strong>—</strong><small>FIXR customer feed not connected</small></div></div><section class="panel"><h2>Website email sign-ups</h2><p>Emails collected through the website sign-up form. FIXR ticket buyers are not included.</p><div class="list">${data.newsletter.map(n=>`<div class="row"><strong>${esc(n.email)}</strong><span class="muted">${esc(n.received)}</span></div>`).join('')||'<p>No website sign-ups yet.</p>'}</div></section>`;}
+async function venuePage(){venues=(await op('venues')).venues;const selected=venues.find(v=>v.id===p.get('id'));if(selected||p.get('id')==='new'){const v=selected||{};view.innerHTML=head('PLACES',selected?esc(v.name):'New venue','Keep venue details and contacts together.')+`<a href="?page=venues">← All venues</a><section class="panel"><form id="venue" class="inline-form"><input type="hidden" name="id" value="${esc(v.id||'')}">${input('Venue name','name',v.name,'text','required')}${input('Profile image URL (HTTPS)','image',v.image,'url')}${input('Location / address','location',v.location)}${input('Venue type','type',v.type)}${textArea('Contacts: names, roles, emails and phone numbers','contacts',v.contacts)}${textArea('Notes','notes',v.notes)}<button class="primary">Save venue</button></form></section>`;form('venue',async d=>{await op('venue-save',d);location.href='?page=venues';});return;}view.innerHTML=head('PLACES','Venues<span style="color:#e83c32">.</span>','The spaces and people that make a great night.')+`<p><a class="primary" href="?page=venues&id=new">+ Add venue</a></p><section class="panel"><h2>Venue directory</h2><div class="list">${venues.map(v=>`<div class="row">${v.image?`<img class="profile-img" src="${esc(v.image)}" alt="">`:''}<div><strong>${esc(v.name)}</strong><p class="muted">${esc([v.location,v.type].filter(Boolean).join(' · '))}</p></div><a href="?page=venues&id=${encodeURIComponent(v.id)}">View profile →</a></div>`).join('')||'<p>No venues added yet.</p>'}</div></section>`;}
+async function start(){try{await api('session');$('login').hidden=true;$('workspace').hidden=false;$('logout').hidden=false;document.querySelector(`[data-page="${['promoters','assets','djs','fans','venues'].includes(page)?page:'promoters'}"]`).classList.add('active');await ({promoters,assets:assetPage,djs:djPage,fans:fansPage,venues:venuePage}[page]||promoters)();}catch(err){if(!$('workspace').hidden){view.innerHTML='<section class="panel"><h2>Could not load this section</h2><p></p></section>';view.querySelector('p').textContent=err.message;}else $('message').textContent='';}}
+form('login',async d=>{await api('login',d);$('login').reset();await start();});$('logout').onclick=async()=>{try{await api('logout');$('workspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;view.replaceChildren();}catch(e){$('message').textContent=e.message;}};start();

@@ -130,7 +130,7 @@ export default {
         ...(newsletter ? [env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS newsletter_email ON entries(lower(json_extract(details,'$.email'))) WHERE kind='newsletter'")] : []),
         env.DB.prepare("INSERT OR IGNORE INTO entries(kind, received, details) VALUES (?, CURRENT_TIMESTAMP, ?)").bind(url.pathname.slice(5), JSON.stringify(entry)),
       ]);
-      if (url.pathname === "/api/djs" && env.MONDAY_API_TOKEN) {
+      if (url.pathname === "/api/djs" && (env.MONDAY_DJ_API_TOKEN || env.MONDAY_API_TOKEN)) {
         ctx.waitUntil(syncMonday(env, writes.at(-1).meta.last_row_id));
       }
     } catch {
