@@ -21,7 +21,12 @@ const env={
   DB:localD1(sqlite),CREW_ACCESS_PASSWORD:password,
   ASSETS:{fetch:async request=>{
     const path=normalize(decodeURIComponent(new URL(request.url).pathname));
-    try { return new Response(await readFile(join(root,'dist',path)),{headers:{'Content-Type':types[extname(path)] || 'application/octet-stream'}}); }
+    try {
+      let body=await readFile(join(root,'dist',path));
+      // Say on the sign-in box that this is the preview, since the real admin password won't work here.
+      if(path==='/crew/finance.html') body=String(body).replace('<p id="login-note">',
+        '<p id="login-note" data-preview="Local preview: your real admin password won’t work here. Use: '+password.replace(/[<&"]/g,'')+'">');
+      return new Response(body,{headers:{'Content-Type':types[extname(path)] || 'application/octet-stream'}}); }
     catch { return new Response('Not found',{status:404}); }
   }},
 };

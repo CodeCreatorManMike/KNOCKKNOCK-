@@ -27,7 +27,7 @@ async function post(path,data={}) {
 function signIn() {
   return signingIn??=new Promise(resolve=>{
     const dialog=el('login-dialog'), form=el('login'), note=form.querySelector('.message');
-    el('login-note').textContent=books?'You’ve been signed out. Sign in again and we’ll carry on where you were.':'Use the same password as the invitations page.';
+    el('login-note').textContent=el('login-note').dataset.preview || (books?'You’ve been signed out. Sign in again and we’ll carry on where you were.':'Use the same password as the invitations page.');
     dialog.oncancel=event=>event.preventDefault();
     // Some browsers close on a second Escape anyway.
     dialog.onclose=()=>{ if(signingIn) dialog.showModal(); };
