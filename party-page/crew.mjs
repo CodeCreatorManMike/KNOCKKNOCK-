@@ -1,5 +1,7 @@
 import {promoterApplications} from './monday.mjs';
 import {operations} from './crew-operations.mjs';
+
+import {handleFinance} from './finance.mjs';
 import {sendCrewInvite} from './notifications.mjs';
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
@@ -8,6 +10,7 @@ const digest = async value => hex(await crypto.subtle.digest('SHA-256',encoder.e
 const emailOK = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254;
 const normalEmail = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
 const cookieName = '__Host-crew';
+const accessCookie = '__Host-crew-access';
 const cookie = (token, age) => cookieName+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age;
 
 class RequestError extends Error {
@@ -22,6 +25,13 @@ function reply(data,status=200,headers={}) {
 async function passwordHash(password,salt) {
   const key=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits']);
   return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:encoder.encode(salt),iterations:100000},key,256));
+}
+async function requireAccess(request,db) {
+  const session=request.headers.get('Cookie')?.split(/;\s*/).find(v=>v.startsWith(accessCookie+'='))?.slice(accessCookie.length+1);
+  requireValue(session && /^[0-9a-f]{64}$/.test(session),401,'Sign in as an admin.');
+  const key=await digest(session);
+  requireValue(await db.prepare('SELECT 1 FROM crew_access_sessions WHERE token=? AND expires>unixepoch()').bind(key).first(),401,'Admin session expired.');
+  return key;
 }
 async function limitAttempts(db,bucket) {
   const key=await digest(bucket);
@@ -141,9 +151,13 @@ export async function handleCrew(request,env) {
       try { data=JSON.parse(new TextDecoder().decode(Uint8Array.from(body,c=>c.charCodeAt(0)))); } catch { throw new RequestError(400,'Invalid request.'); }
       requireValue(data && typeof data==='object' && !Array.isArray(data),400,'Invalid request.');
     }
+    if (path.startsWith('finance/')) {
+      await requireAccess(request,db);
+      return await handleFinance(path.slice(8),data,db,{check:requireValue,reply});
+    }
     if (path.startsWith('access/')) {
-      const action=path.slice(7), name='__Host-crew-access';
-      const sessionCookie=(token,age)=>name+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age;
+      const action=path.slice(7);
+      const sessionCookie=(token,age)=>accessCookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age;
       if (action==='login') {
         await limitAttempts(db,'organiser:'+ (request.headers.get('CF-Connecting-IP') || 'local'));
         requireValue(env.CREW_ACCESS_PASSWORD && typeof data.password==='string' && data.password.length<=256
@@ -153,10 +167,7 @@ export async function handleCrew(request,env) {
         await db.prepare('INSERT INTO crew_access_sessions VALUES(?,unixepoch()+3600)').bind(await digest(token)).run();
         return reply({},200,{'Set-Cookie':sessionCookie(token,3600)});
       }
-      const session=request.headers.get('Cookie')?.split(/;\s*/).find(v=>v.startsWith(name+'='))?.slice(name.length+1);
-      requireValue(session && /^[0-9a-f]{64}$/.test(session),401,'Sign in as an admin.');
-      const key=await digest(session);
-      requireValue(await db.prepare('SELECT 1 FROM crew_access_sessions WHERE token=? AND expires>unixepoch()').bind(key).first(),401,'Admin session expired.');
+      const key=await requireAccess(request,db);
       if (action.startsWith('ops-')) {
         const result=await operations(action.slice(4),data,db,env);
         return result || reply({error:'Unknown action.'},404);
@@ -285,6 +296,7 @@ export async function handleCrew(request,env) {
     return reply({error:'Unknown request.'},404);
   } catch(error) {
     if(error instanceof RequestError) return reply({error:error.message},error.status);
+    if(request.url.includes('/api/crew/finance/')) return reply({error:'Finances are unavailable right now. Please try again.'},503);
     return reply({error:'Promoter service unavailable. Please contact the event team.'},503);
   }
 }

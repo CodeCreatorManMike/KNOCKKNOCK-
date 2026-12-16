@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Finances · Knock Knock</title><link rel="icon" href="/assets/favicon.png"><link rel="stylesheet" href="/crew/club.css"><link rel="stylesheet" href="/crew/finance.css"><script type="module" src="/crew/finance.js"></script></head>
+<body><header><div class="mast"><div class="wordmark">KNOCK KNOCK</div><span class="club-label">Finances</span><a class="nav-link" href="/crew/admin.html">Invitations</a><button class="plain" id="logout">Sign out</button></div></header>
+<main id="app" hidden>
+<div class="top"><div><h1>Finances</h1><p>Every cost, sale and subscription in one place.</p></div><button class="primary add" id="add">+ Add</button></div>
+<p class="message" role="status" id="message"></p>
+<div class="launch" id="launch" hidden></div>
+<section class="tiles" id="tiles" aria-label="Summary"></section>
+<section class="charts" id="charts"><figure class="panel"><figcaption><h2>Where the money goes</h2><p>All costs so far, biggest first</p></figcaption><div id="spend"></div></figure><figure class="panel"><figcaption><h2>Money in and out</h2><p id="months-note">By month</p></figcaption><div id="months"></div></figure></section>
+<section aria-labelledby="pnl-title"><div class="section-head"><h2 id="pnl-title">Profit &amp; Loss</h2></div><p class="hint">Click any white figure to add a forecast on top of what’s logged. Totals marked * include a forecast.</p><div class="scroll" tabindex="0" role="region" aria-label="Profit and loss table"><table id="pnl"></table></div><p class="hint">Years run 1 Sep to 31 Aug. Anything from before 1 Sep 2026 counts in Year 1.</p></section>
+<section aria-labelledby="log-title"><div class="section-head"><h2 id="log-title">Money in / out</h2><button class="secondary" id="csv">Download CSV</button></div>
+<div class="filters"><label>Year<select id="f-year"></select></label><label>P&amp;L line<select id="f-line"></select></label><label>Event<select id="f-event"></select></label></div>
+<dl class="totals" id="log-totals"></dl><ul class="list" id="log"></ul><button class="secondary" id="more" hidden>Show more</button></section>
+<section aria-labelledby="subs-title"><div class="section-head"><h2 id="subs-title">Subscriptions</h2><button class="secondary" id="add-sub">+ Add subscription</button></div><p class="hint">Payments join the P&amp;L on the day they’re charged, once a subscription is active.</p><ul class="list" id="subs"></ul></section>
+</main>
+
+<dialog id="entry-dialog" aria-labelledby="entry-title"><form id="entry" novalidate><h2 id="entry-title">Add</h2>
+<label>Amount (£)<input name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" required></label>
+<label>What was it?<input name="what" maxlength="160" autocomplete="off" required></label>
+<label>P&amp;L line<select name="line" required></select></label><p class="direction" id="direction"></p>
+<label>Date<input type="date" name="date" min="2020-01-01" required></label>
+<div id="spend-fields"><label>Paid by<select name="paid_by"></select></label><label id="entry-other" hidden>Their name<input name="other" maxlength="60" autocomplete="off"></label>
+<label id="paid-back-field">Paid back?<select name="paid_back"><option value="">Not yet</option><option value="yes">Yes</option></select></label>
+<label>Receipt<select name="receipt"><option value="missing">Missing</option><option value="saved">Saved</option></select></label></div>
+<label><span>Event <small>optional</small></span><input name="event" list="events" maxlength="100" autocomplete="off"></label><datalist id="events"></datalist>
+<label><span>Notes <small>optional</small></span><textarea name="notes" maxlength="1000" rows="2"></textarea></label>
+<p class="message" role="alert"></p><div class="actions"><button class="primary">Save</button><button type="button" class="plain" data-close>Cancel</button></div></form></dialog>
+
+<dialog id="sub-dialog" aria-labelledby="sub-title"><form id="sub" novalidate><h2 id="sub-title">Add subscription</h2>
+<label>Service<input name="service" maxlength="100" autocomplete="off" required></label>
+<label><span>What’s it for? <small>optional</small></span><input name="purpose" maxlength="160" autocomplete="off"></label>
+<div class="pair"><label>Price per payment (£)<input name="price" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+<label>Billing<select name="billing"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select></label></div>
+<p class="hint" id="price-hint">Price changed? Put an end date on this one and add a new one, so past payments stay right.</p>
+<label>Status<select name="status"><option value="active">Active</option><option value="trial">Free trial</option><option value="check">To check</option><option value="cancelled">Cancelled</option></select></label>
+<div class="pair"><label>First payment date<input type="date" name="starts" min="2020-01-01" max="2029-08-31"></label><label>End date<input type="date" name="ends" min="2020-01-01" max="2029-08-31"></label></div>
+<label>P&amp;L line<select name="line"></select></label>
+<label>Paid by<select name="paid_by"></select></label><label id="sub-other" hidden>Their name<input name="other" maxlength="60" autocomplete="off"></label>
+<label id="paid-back-to-field"><span>Paid back up to <small>leave empty if nothing’s been paid back</small></span><input type="date" name="paid_back_to" min="2020-01-01" max="2029-08-31"></label>
+<p class="message" role="alert"></p><div class="actions"><button class="primary">Save</button><button type="button" class="plain" data-close>Cancel</button></div></form></dialog>
+
+<dialog id="login-dialog" aria-labelledby="login-title"><form id="login"><h2 id="login-title">Admin sign-in</h2><p id="login-note">Use the same password as the invitations page.</p><label>Admin password<input type="password" name="password" autocomplete="current-password" required></label><p class="message" role="alert"></p><button class="primary">Sign in</button></form></dialog>
+<div id="tip" role="status" hidden></div>
+</body></html>

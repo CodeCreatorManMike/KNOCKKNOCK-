@@ -40,7 +40,7 @@ The first cash-out queues creation of the private monday board **KNOCK KNOCK · 
 
 ## Verify locally
 
-Run `node --test party-page/crew.test.mjs party-page/crew-monday.test.mjs` using Node 24. Apply the D1 schema with `--local` and use `wrangler dev --local` for a local portal. Use test secrets in the ignored local development environment for account and payout testing.
+Run `node --test party-page/*.test.mjs` using Node 24. For a full local preview with a throwaway database, run `node party-page/preview.mjs`. It prints the address and the preview admin password. It uses the real Worker code and never connects to Cloudflare. (`serve.py` previews the public pages and forms only.) Apply the D1 schema with `--local` and use `wrangler dev --local` for a local portal. Use test secrets in the ignored local development environment for account and payout testing.
 
 ## Promoter help
 
@@ -53,3 +53,23 @@ Apply `party-page/crew-access-history.sql` and `party-page/crew-invite-delivery.
 Before deploying the updated admin and promoter dashboard, apply `party-page/crew-operations.sql` to the same D1 database as the crew tables. Verify the target database first; the configured database name includes `test`. Deploy the Worker and static assets together. The new admin sections use the existing access password and session.
 
 The default lifetime-sales tier thresholds are 10, 25 and 50 tickets. These are initial settings, not agreed scheme rules: change them under Promoters, or set an individual manual override. Ticket counts continue to come from the existing organiser-verified FIXR sales snapshots. The fan page shows website newsletter entries and promoter-attributed ticket counts only; FIXR buyer data and total event sales are not connected. DJ contacts are read from the configured monday.com DJ board; scheduled sets are stored in D1. Event assets use HTTPS links to already-hosted files, or pasted messages. Venue images likewise use hosted HTTPS URLs. No file-upload service is configured.
+
+## Finances
+
+The finance page is at `/crew/finance`, behind the same admin password as invitations (`CREW_ACCESS_PASSWORD`). Anyone with that password can see and change the finances. Apply the tables **before** deploying the code that uses them:
+
+```sh
+npx wrangler d1 execute DB --remote --file party-page/finance.sql
+npx wrangler deploy
+```
+
+The migration only adds three tables (`finance_entries`, `finance_subscriptions`, `finance_manual`) and four starter subscriptions with no price. It doesn't touch existing tables, and running it again is safe. The starter rows come back only if the subscription list is empty.
+
+How the figures work:
+
+- Money is stored as whole pence. All sums are done in `buildBooks()` in `finance.mjs`.
+- Years run 1 Sep to 31 Aug, Europe/London. Anything dated before 1 Sep 2026 counts in Year 1. The page covers dates up to 31 Aug 2029.
+- Subscriptions count on each payment date up to today, when active or cancelled. A payment due on the 31st falls on the last day of shorter months. If a price changes, end the old subscription and add a new one, otherwise past payments are recalculated at the new price.
+- Forecasts are added on top of logged amounts in the P&L only. Clear a forecast once the real figures are in, or both will count.
+- Log ticket sales at full price, then log discounts and free entry on their own line.
+- Promoter commission goes under Marketing & ads. It isn't copied across from promoter payouts.
