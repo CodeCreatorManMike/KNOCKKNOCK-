@@ -3,6 +3,7 @@ function signedIn(active){
   el('login').hidden=active;
   el('invite').hidden=!active;
   el('logout').hidden=!active;
+  el('finance').hidden=!active;
   el('result').hidden=true;
   el('link').value='';
 }
