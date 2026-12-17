@@ -17,7 +17,7 @@ function display(value) {
   return String(value);
 }
 
-export function renderBoard(container, board) {
+export function renderBoard(container, board, edit) {
   const filter = element('input');
   filter.type = 'search';
   filter.placeholder = 'Search this board';
@@ -45,6 +45,7 @@ export function renderBoard(container, board) {
       const table = element('table');
       table.append(element('caption', group.title + ' (' + group.rows.length + ')'));
       const header = table.createTHead().insertRow();
+      if (edit) header.append(element('th', 'Record'));
       for (const column of columns) {
         const cell = element('th');
         cell.scope = 'col';
@@ -61,6 +62,11 @@ export function renderBoard(container, board) {
       const body = table.createTBody();
       for (const row of group.rows) {
         const tr = body.insertRow();
+        if (edit) {
+          const button = element('button', 'Edit');
+          button.onclick = () => edit(row);
+          tr.insertCell().append(button);
+        }
         for (const col of columns) tr.insertCell().textContent = value(row, col);
       }
       content.append(table);
