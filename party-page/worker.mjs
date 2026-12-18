@@ -1,6 +1,5 @@
 import { handleCrew, sendQueuedInvites } from './crew.mjs';
-import { syncCrewPayouts } from './crew-monday.mjs';
-import { syncMonday } from './monday.mjs';
+import { syncBoards } from './site-export.mjs';
 import { runScheduled } from "./notifications.mjs";
 import survey from "./dist/survey.json" with { type: "json" };
 const djPlatforms = ['instagram', 'tiktok', 'snapchat'];
@@ -51,13 +50,17 @@ const londonClock = new Intl.DateTimeFormat("sv-SE", {
 
 export default {
   async scheduled(event, env) {
-    await Promise.all([sendQueuedInvites(env), runScheduled(event, env), syncMonday(env), syncCrewPayouts(env)]);
+    await Promise.all([sendQueuedInvites(env), runScheduled(event, env), syncBoards(env)]);
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/crew/boards") return Response.redirect(new URL("/crew/boards/", url), 302);
     if (url.pathname === "/crew/boards/") url.pathname = "/crew/boards/index.html";
-    if (url.pathname.startsWith("/api/crew/")) return handleCrew(request, env);
+    if (url.pathname.startsWith("/api/crew/")) {
+      const result = await handleCrew(request, env);
+      if (result.ok && ["/api/crew/payout", "/api/crew/admin/paid"].includes(url.pathname)) ctx.waitUntil(syncBoards(env));
+      return result;
+    }
     if (url.pathname === "/crew" || url.pathname === "/crew/") url.pathname = "/crew/index.html";
     if (url.pathname === "/crew/finance" || url.pathname === "/crew/finance/") url.pathname = "/crew/finance.html";
     if (request.method !== "POST") {
@@ -133,8 +136,8 @@ export default {
         ...(newsletter ? [env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS newsletter_email ON entries(lower(json_extract(details,'$.email'))) WHERE kind='newsletter'")] : []),
         env.DB.prepare("INSERT OR IGNORE INTO entries(kind, received, details) VALUES (?, CURRENT_TIMESTAMP, ?)").bind(url.pathname.slice(5), JSON.stringify(entry)),
       ]);
-      if (url.pathname === "/api/djs" && (env.MONDAY_DJ_API_TOKEN || env.MONDAY_API_TOKEN)) {
-        ctx.waitUntil(syncMonday(env, writes.at(-1).meta.last_row_id));
+      if (writes.at(-1).meta.changes) {
+        ctx.waitUntil(syncBoards(env, writes.at(-1).meta.last_row_id));
       }
     } catch {
       return reply(503, "Couldn’t save your entry. Please try again.");

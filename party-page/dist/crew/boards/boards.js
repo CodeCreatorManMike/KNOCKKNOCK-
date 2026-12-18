@@ -22,6 +22,19 @@ function reset() {
   el('workspace').hidden = el('logout').hidden = true;
   el('login').hidden = false;
 }
+let redraw;
+async function fetchRows(filter, version) {
+    const rows = [];
+    let last = '';
+    for (;;) {
+      const page = await request('/rest/v1/kk_items?board_id=eq.' + filter + '&order=id.asc&limit=100' + (last ? '&id=gt.' + encodeURIComponent(last) : ''));
+      if (version !== generation) return null;
+      rows.push(...page);
+      if (page.length < 100) break;
+      last = page.at(-1).id;
+    }
+    return rows;
+}
 async function openBoard() {
   const version = ++generation;
   const id = el('boards').value;
@@ -34,17 +47,10 @@ async function openBoard() {
     const filter = encodeURIComponent(id);
     const [board] = await request('/rest/v1/kk_boards?id=eq.' + filter + '&select=*');
     if (!board) throw new Error('This board is unavailable.');
-    const rows = [];
-    let last = '';
-    for (;;) {
-      const page = await request('/rest/v1/kk_items?board_id=eq.' + filter + '&order=id.asc&limit=100' + (last ? '&id=gt.' + encodeURIComponent(last) : ''));
-      if (version !== generation) return;
-      rows.push(...page);
-      if (page.length < 100) break;
-      last = page.at(-1).id;
-    }
+    const rows = await fetchRows(filter, version);
+    if (!rows || version !== generation) return;
     currentBoard = {...board, rows};
-    renderBoard(el('grid'), currentBoard, editRecord);
+    redraw = renderBoard(el('grid'), currentBoard, editRecord);
     el('title').textContent = board.title;
     el('status').textContent = rows.length + ' records';
     el('add').disabled = el('download').disabled = false;
@@ -54,6 +60,8 @@ async function showWorkspace() {
     const boards = await request('/rest/v1/kk_boards?select=id,title&order=title');
     if (!boards.length) throw new Error('No boards are available to this account.');
     el('boards').replaceChildren(...boards.map(board => new Option(board.title, board.id)));
+    const linked = new URLSearchParams(location.search).get('board');
+    if (boards.some(board => board.id === linked)) el('boards').value = linked;
     el('workspace').hidden = el('logout').hidden = false;
     el('login').hidden = true;
     await openBoard();
@@ -162,3 +170,23 @@ el('activate').onsubmit = async event => {
   } catch { el('status').textContent = 'Could not open the workspace. Check your password and employee access.'; }
 };
 receiveInvitation();
+
+let refreshing = false;
+async function refreshVisibleBoard() {
+  if (refreshing || !currentBoard || document.hidden || el('editor').open) return;
+  refreshing = true;
+  const board = currentBoard;
+  try {
+    const rows = await fetchRows(encodeURIComponent(board.id), generation);
+    if (!rows || board !== currentBoard) return;
+    if (JSON.stringify(rows) !== JSON.stringify(board.rows)) {
+      board.rows = rows;
+      redraw();
+    }
+    el('status').textContent = rows.length + ' records';
+  } catch (error) {
+    if (board === currentBoard) el('status').textContent = error.message;
+  } finally { refreshing = false; }
+}
+setInterval(refreshVisibleBoard, 30000);
+document.addEventListener('visibilitychange', refreshVisibleBoard);

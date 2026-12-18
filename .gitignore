@@ -8,3 +8,5 @@ graphify-out/cache/
 /google credentials:
 .dev.vars*
 .env*
+
+node_modules/

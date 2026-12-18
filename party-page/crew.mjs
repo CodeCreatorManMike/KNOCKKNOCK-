@@ -1,4 +1,4 @@
-import {promoterApplications} from './monday.mjs';
+import {promoterApplications} from './site-export.mjs';
 import {operations} from './crew-operations.mjs';
 
 import {handleFinance} from './finance.mjs';
@@ -173,10 +173,9 @@ export async function handleCrew(request,env) {
         return result || reply({error:'Unknown action.'},404);
       }
       if (action==='applications') {
-        requireValue(env.MONDAY_API_TOKEN,503,'The monday.com connection is unavailable.');
         requireValue(!data.cursor || typeof data.cursor==='string',400,'Invalid page.');
-        try { return reply(await promoterApplications(env.MONDAY_API_TOKEN,data.cursor)); }
-        catch { return reply({error:'Could not load monday.com applications. Try again.'},502); }
+        try { return reply(await promoterApplications(env,data.cursor)); }
+        catch { return reply({error:'Could not load promoter applications. Try again.'},502); }
       }
       if (action==='promoters') {
         const {results}=await db.prepare(`SELECT roster.email,

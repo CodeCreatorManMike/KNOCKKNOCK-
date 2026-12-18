@@ -1,4 +1,4 @@
-import {djContacts} from './monday.mjs';
+import {djContacts} from './site-export.mjs';
 const response = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 const str=(v,max=200)=>typeof v==='string'?v.trim().slice(0,max):'';
 const id=v=>str(v,100);
@@ -27,7 +27,7 @@ export async function operations(action,data,db,env) {
   if(action==='asset-delete') {await db.prepare('DELETE FROM ops_assets WHERE id=?').bind(id(data.id)).run();return response({});}
   if(action==='djs') {
     if(!(env.MONDAY_DJ_API_TOKEN||env.MONDAY_API_TOKEN)) return response({error:'The monday.com DJ connection is unavailable.'},503);
-    try{return response(await djContacts(env.MONDAY_DJ_API_TOKEN||env.MONDAY_API_TOKEN,data.cursor));}catch{return response({error:'Could not load the monday.com DJ board.'},502);}
+    try{return response(await djContacts(env,data.cursor));}catch{return response({error:'Could not load the staff DJ board.'},502);}
   }
   if(action==='slots') return response({slots:(await db.prepare('SELECT * FROM ops_slots ORDER BY event,start').all()).results});
   if(action==='slot-save') {

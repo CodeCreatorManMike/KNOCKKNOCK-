@@ -77,4 +77,5 @@ export function renderBoard(container, board, edit) {
   filter.oninput = draw;
   container.replaceChildren(filter, region);
   draw();
+  return draw;
 }
