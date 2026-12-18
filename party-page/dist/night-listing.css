@@ -7,14 +7,71 @@
 .night-details {display:grid;grid-template-columns:max-content 1fr;gap:.25rem 1rem;margin:1.25rem 0}
 .night-details dt {font-weight:700}
 .night-details dd {margin:0}
+.night-details dd span {display:block}
 .night-meta {color:inherit;font-weight:700}
 .night-ticket {display:inline-block;margin-top:.8rem;background:#ba211d;color:#faebc6;padding:.85em 1.25em;border-radius:.3rem;text-decoration:none;font-weight:800}
 .night-ticket:hover,.night-ticket:focus-visible {background:#a01c19;text-decoration:underline}
 @media(max-width:640px){
   .night-listing {grid-template-columns:1fr;max-width:26rem;gap:1.25rem;text-align:center}
-  .night-details {display:block}
-  .night-details dt,.night-details dd {display:inline}
-  .night-details dd::after {content:"";display:block;margin-bottom:.25rem}
+  .night-details {text-align:left;gap:0 1rem;line-height:1.4}
+  .night-details > * {padding:.85rem 0;border-top:1px solid #ffffff40}
+  .night-details dt {color:#91dfff;text-transform:uppercase;letter-spacing:.08em;font-size:.78rem;padding-top:1.1rem}
+  .night-details strong {font-size:1.3rem}
+  .night-details dd span {margin-top:.2rem;font-size:.95rem}
+}
+
+html:has(.night-popup[open]) {overflow:hidden}
+.night-popup {
+  width:min(25rem,86vw,calc(80dvh - 6.5rem));
+  max-height:94dvh;
+  padding:0;
+  overflow:visible;
+  background:#fff1d3;
+  border:3px solid var(--ink);
+  border-radius:20px;
+  box-shadow:5px 6px #1746c9,8px 9px var(--ink);
+}
+.night-popup::backdrop {background:rgb(4 7 35 / 74%);backdrop-filter:blur(4px)}
+.night-popup img {display:block;width:100%;height:auto;border-radius:17px 17px 0 0}
+.night-close {
+  position:absolute;
+  top:-17px;
+  right:-16px;
+  width:46px;
+  height:46px;
+  display:grid;
+  place-content:center;
+  border-radius:50%;
+  background:#ffda51;
+  border:3px solid var(--ink);
+  box-shadow:2px 3px var(--ink);
+  color:var(--ink);
+  font:900 34px/1 Arial,sans-serif;
+  cursor:pointer;
+}
+.night-popup .night-ticket {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:.55em;
+  margin:0 12px 14px;
+  min-height:52px;
+  padding:.45rem;
+  border:2px solid var(--ink);
+  border-radius:30px;
+  background:#ce100a;
+  color:#fff5dc;
+  box-shadow:2px 3px var(--ink);
+  font:bold italic clamp(.875rem,4.35vw,1.2rem)/1.1 "Arial Black",Arial,sans-serif;
+  text-align:center;
+  text-transform:uppercase;
+}
+.night-popup .night-ticket span {border-left:2px dashed currentColor;padding-left:.55em}
+.night-popup :is(button,a):is(:hover,:active) {transform:translate(2px,2px);box-shadow:none;background:#ffda51;color:var(--ink)}
+@media(max-height:490px) and (orientation:landscape) {
+  .night-popup[open] {display:flex;align-items:center;width:min(85vw,calc(68dvh + 14rem))}
+  .night-popup img {width:68dvh;border-radius:17px}
+  .night-popup .night-ticket {flex:1;text-align:center;margin:1rem}
 }
 
 .story-title em {

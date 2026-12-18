@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fffbee"><title>Knock Knock — Oxford Friday nights</title><meta name="description" content="Themed parties, proper tunes and Friday nights in Oxford. Meet Knock Knock."><link rel="stylesheet" href="style.css?v=vinyl3"><link rel="stylesheet" href="/night-listing.css"><link rel="stylesheet" href="/dj.css"><link rel="icon" href="assets/star-icon.png"><script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fffbee"><title>Knock Knock — Oxford Friday nights</title><meta name="description" content="Themed parties, proper tunes and Friday nights in Oxford. Meet Knock Knock."><link rel="stylesheet" href="style.css?v=vinyl3"><link rel="stylesheet" href="/night-listing.css?v=launch2"><link rel="stylesheet" href="/dj.css"><link rel="icon" href="assets/star-icon.png"><script>
 (() => {
   const variants = ['vinyl', 'vinyl-sky', 'vinyl-lilac'];
   const requested = new URLSearchParams(location.search).get('intro');
@@ -19,6 +19,7 @@
   root.classList.add('admitting');
   const reveal = () => {
     root.classList.remove('admitting');
+    document.dispatchEvent(new Event('intro-end'));
     try { sessionStorage.setItem('kk-entered', '1'); } catch {}
   };
   const deadline = setTimeout(reveal, 3000);
@@ -33,6 +34,9 @@
 </script>
 </head>
 <body><header aria-label="Knock Knock"><div class="marquee" aria-hidden="true"><div class="run"><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span></div><div class="run"><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span><span>KNOCK KNOCK <b>★</b></span></div></div></header>
+<dialog class="night-popup" aria-label="Night Shift tickets" closedby="any">
+  <button type="button" class="night-close" aria-label="Close event poster" autofocus>×</button>
+</dialog>
 <main><section class="hero"><div class="hero-inner"><div class="intro"><p class="eyebrow"><span class="sparkle" aria-hidden="true">✦</span> OXFORD EVENT COMPANY</p><h1>Bring Fridays <span>to Oxford<span class="dot">.</span></span></h1><p class="lede">Themed parties, proper tunes and a little mischief.<br class="wide"> We’re Knock Knock, and Friday’s our night.</p></div>
 <div class="poster"><div class="oval"></div><div class="star s1">✦</div><div class="star s2">✦</div><div class="star s3">✦</div><div class="star s4">✧</div><span class="note n1" aria-hidden="true">♫</span><span class="note n2" aria-hidden="true">♪</span><img class="cup" src="assets/cup-360.webp" srcset="assets/cup-360.webp 360w, assets/cup-640.webp 640w, assets/cup-1000.webp 1000w" sizes="(max-width:700px) min(82vw, 418px), min(41vw, 600px)" width="1254" height="1254" fetchpriority="high" alt="Our winking red cup mascot struts across a sky-blue oval."><div class="signature" aria-hidden="true">Here for a good time!</div></div><a class="ticket" href="#story"><span>GET TO KNOW US</span><b aria-hidden="true">★</b></a></div></section>
 <section class="story" id="story">
@@ -45,19 +49,43 @@
     <h2 id="events-title">Upcoming Events</h2>
   </div>
   <article class="night-listing">
-    <img src="/assets/night-shift-portrait.webp" alt="Night Shift — Bring Fridays to Oxford" width="720" height="1080" loading="lazy">
+    <img src="/assets/night-shift-portrait.webp?v=launch2" alt="Night Shift — Bring Fridays to Oxford" width="1122" height="1402">
     <div>
       <p class="night-meta">12–13 February 2027</p>
       <h3>NIGHT SHIFT</h3>
       <dl class="night-details">
-        <dt>Venue</dt><dd>The Baron, Cowley Road, Oxford</dd>
+        <dt>Venue</dt><dd><strong>The Baron</strong><span>Cowley Road, Oxford</span></dd>
         <dt>Theme</dt><dd>One night festival</dd>
-        <dt>Dress code</dt><dd>Festival wear</dd>
+        <dt>Dress code</dt><dd>Rave wear</dd>
       </dl>
-      <a class="night-ticket" href="https://fixr.co/event/night-shift-knock-knock-tickets-803611345">Get tickets on FIXR <span aria-hidden="true">↗</span></a>
+      <a class="night-ticket" href="https://fixr.co/event/night-shift-knock-knock-tickets-803611345?ref=r_MicJonvba8&amp;lang=en-US">Get tickets on FIXR <span aria-hidden="true">↗</span></a>
     </div>
   </article>
 </section>
+<script>
+(() => {
+  const popup = document.querySelector('.night-popup');
+  popup.querySelector('.night-close').addEventListener('click', () => popup.close());
+  const listing = document.querySelector('.night-listing');
+  const showEvent = () => {
+    const poster = listing.querySelector('img').cloneNode();
+    poster.alt = 'Night Shift, Friday 12 February 2027 at The Baron, Cowley Road, Oxford. One night festival. Rave wear. House, techno and UK rave classics.';
+    popup.append(poster, listing.querySelector('.night-ticket').cloneNode(true));
+    popup.showModal();
+  };
+  if (document.documentElement.classList.contains('admitting')) {
+    document.addEventListener('intro-end', showEvent, {once: true});
+  } else {
+    showEvent();
+  }
+  popup.addEventListener('click', event => {
+    if (event.target !== popup) return;
+    const bounds = popup.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom) popup.close();
+  });
+})();
+</script>
 <section class="friday-list" aria-labelledby="friday-list-title">
   <h2 id="friday-list-title">Fridays in your inbox<span aria-hidden="true"> ★</span></h2>
   <form action="/api/newsletter" method="post">
