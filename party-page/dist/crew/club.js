@@ -1,11 +1,6 @@
 import { fillCup } from './cupman.js';
 const $ = id => document.getElementById(id);
-const milestones = [
-  { count: 10, cash: 3, name: 'First round', art: '/assets/sticker-cup.webp' },
-  { count: 25, cash: 7, name: 'Flash mob', art: '/assets/sticker-camera.webp' },
-  { count: 50, cash: 10, name: 'Headliner', art: '/instagram/runner-ice-cube.jpg' },
-  { count: 100, cash: 20, name: 'Disco royalty', art: '/assets/disco-ball-360.webp' }
-];
+const firstReward = 20;
 const pounds = pence => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: pence % 100 ? 2 : 0 }).format(pence / 100);
 const params = new URLSearchParams(location.search);
 const totalSales = data => data.events.reduce((sum, event) => sum + event.sold, 0);
@@ -53,8 +48,6 @@ function clearSession() {
   clearInterval(polling);
   polling = null;
   account = null;
-  $('bank').close();
-  $('bank-form').reset();
   $('dashboard').hidden = true;
   $('entry').hidden = false;
   $('help-form').reset();
@@ -99,33 +92,21 @@ $('sound').onclick = async () => {
 };
 function renderProgress(previous) {
   const sold = totalSales(account);
-  const next = milestones.find(m => m.count > sold);
+  const reached = sold >= firstReward;
   fillCup(sold, previous !== undefined && sold > previous);
   $('count').textContent = sold;
-  $('next-title').textContent = next ? pounds(next.cash * 100) + ' next bonus' : 'Full house!';
-  $('next-description').textContent = next ? (next.count - sold) + (next.count - sold === 1 ? ' more ticket to earn ' : ' more tickets to earn ') + next.name + '.' : 'All four badges earned. Keep collecting £1 per ticket.';
-  const pct = Math.min(100, Math.max(0, sold));
-  document.querySelector('.scorecard').style.setProperty('--level', pct + '%');
-  document.querySelector('.meter').setAttribute('aria-valuenow', pct);
-  $('badge-count').textContent = milestones.filter(m => sold >= m.count).length + ' / 4 earned';
-  $('badges').replaceChildren(...milestones.map(m => {
-    const earned = sold >= m.count;
-    const tile = document.createElement('article');
-    tile.className = 'badge' + (earned ? ' earned' : '');
-    const art = document.createElement('img'); art.alt = ''; art.src = m.art;
-    const seal = document.createElement('div'); seal.className = 'seal'; seal.append(art);
-    const title = document.createElement('h3'); title.textContent = m.name;
-    const bonus = document.createElement('span'); bonus.textContent = m.count + ' sales · +' + pounds(m.cash * 100);
-    const state = document.createElement('span'); state.className = 'badge-state'; state.textContent = earned ? 'Earned' : 'Locked';
-    const benefit = document.createElement('strong'); benefit.className = 'perk';
-    benefit.textContent = 'Extra perk: loading...';
-    tile.append(seal, title, bonus, state, benefit);
-    return tile;
-  }));
+  $('next-title').textContent = reached ? '20-ticket milestone reached' : 'First goal · 20 tickets';
+  const remaining = Math.max(0, firstReward - sold);
+  $('next-description').textContent = reached ? 'The team will confirm your qualifying sales.' :
+    remaining + (remaining === 1 ? ' ticket' : ' tickets') + ' to the first reward milestone.';
+  const progress = Math.min(firstReward, sold);
+  document.querySelector('.scorecard').style.setProperty('--level', (progress / firstReward * 100) + '%');
+  document.querySelector('.meter').setAttribute('aria-valuenow', progress);
+  $('first-reward').classList.toggle('earned', reached);
+  $('reward-state').textContent = reached ? 'Sales target met' : 'In progress';
   if (previous !== undefined && sold > previous) {
-    const newlyEarned = milestones.filter(m => previous < m.count && sold >= m.count);
-    announceSale(newlyEarned.length > 0);
-    $('feedback').textContent = newlyEarned.length ? 'Badge earned! ' + newlyEarned.map(m => m.name + ' (+' + pounds(m.cash * 100) + ')').join(', ') : 'Ticket tally updated to ' + sold + '.';
+    announceSale(reached && previous < firstReward);
+    $('feedback').textContent = 'Ticket tally updated to ' + sold + '.';
   }
 }
 function renderAccount(data) {
@@ -145,10 +126,12 @@ function renderAccount(data) {
       try { await navigator.clipboard.writeText(event.url); $('feedback').textContent='Ticket link copied.'; }
       catch { field.select(); $('feedback').textContent='Your ticket link is selected for copying.'; }
     };
-    row.append(title,field,copy); return row;
+    const open = document.createElement('a');
+    open.href = eventLink(event.url); open.target = '_blank'; open.rel = 'noopener noreferrer';
+    open.textContent = 'Open ticket link ↗';
+    row.append(title,field,copy,open); return row;
   }));
   $('link-empty').hidden = links.length > 0;
-  $('available').textContent = pounds(data.available); $('cashout').disabled = data.available <= 0;
   $('history').replaceChildren(...data.payouts.map(p => {
     const row = document.createElement('li'), amt = document.createElement('b'), time = document.createElement('time'), status = document.createElement('span');
     amt.textContent = pounds(p.amount);
@@ -183,25 +166,6 @@ async function refresh() {
     } finally { refreshing = false; }
   }, 30000);
 }
-$('cashout').onclick = () => {
-  $('request-total').textContent = pounds(account.available);
-  $('bank-message').textContent = ''; $('bank').showModal();
-};
-$('close').onclick = () => $('bank').close();
-$('bank').onclose = () => $('bank-form').reset();
-$('bank-form').onsubmit = async e => {
-  e.preventDefault();
-  const body = Object.fromEntries(new FormData(e.target));
-  body.sort = body.sort.replaceAll('-', '');
-  $('request-submit').disabled = true;
-  try {
-    await api('payout', body);
-    $('bank').close();
-    $('feedback').textContent = 'Transfer requested. The team will process it manually.';
-    await refresh().catch(() => { $('feedback').textContent += ' Refresh the page for your updated balance.'; });
-  } catch (err) { $('bank-message').textContent = err.message; }
-  finally { $('request-submit').disabled = false; }
-};
   const invite = new URLSearchParams(location.hash.slice(1)).get('invite') || params.get('invite');
   if (invite) { $('auth').elements.invite.value = invite; setRegistration(true); history.replaceState(null, '', location.pathname); }
   refresh().catch(err => { if (err.status !== 401) $('auth-message').textContent = err.message; });
