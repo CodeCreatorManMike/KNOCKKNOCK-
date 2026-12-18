@@ -50,19 +50,27 @@ export async function syncBoards(env, entryId = null, options = {}) {
   const payouts = entryId === null ? await db.prepare(`SELECT p.id,p.user,p.amount,p.status,p.created
     FROM crew_payouts p LEFT JOIN board_exports x ON x.kind='payout' AND x.source=p.id
     WHERE coalesce(x.state,'')<>p.status AND coalesce(x.retry_after,0)<=unixepoch() ORDER BY p.created LIMIT 20`).all() : {results:[]};
+  const support = entryId === null ? await db.prepare(`SELECT h.id,h.email,h.topic,h.message,h.created,h.resolved
+    FROM crew_help h LEFT JOIN board_exports x ON x.kind='support' AND x.source=h.id
+    WHERE coalesce(x.state,'')<>CAST(h.resolved AS TEXT) AND coalesce(x.retry_after,0)<=unixepoch() ORDER BY h.created LIMIT 20`).all() : {results:[]};
   const jobs = [...entries.results.map(row=>({kind:'submission',row,state:'saved'})),
-    ...payouts.results.map(row=>({kind:'payout',row,state:row.status}))];
+    ...payouts.results.map(row=>({kind:'payout',row,state:row.status})),
+    ...support.results.map(row=>({kind:'support',row,state:String(row.resolved)}))];
   if (!jobs.length) return 0;
   const run = async send => {
     let count = 0;
     for (const {row, kind, state} of jobs) {
       const source = String(row.id);
       try {
-        const item = await send(kind, kind === 'submission' ? submission(row) : payout(row));
+        const payload = kind === 'submission' ? submission(row) : kind === 'payout' ? payout(row) : {
+          board:'promoter-support', id:source, title:row.topic, group:row.resolved ? 'resolved' : 'open',
+          values:{email:row.email, message:row.message, received:row.created, reference:source}
+        };
+        const item = await send(kind, payload);
         if (typeof item !== 'string' || !item) throw new Error('Missing receipt');
         await db.prepare(`INSERT INTO board_exports(kind,source,state,item) VALUES(?,?,?,?)
           ON CONFLICT(kind,source) DO UPDATE SET state=excluded.state,item=excluded.item,retry_after=0
-          WHERE board_exports.state<>'paid'`).bind(kind,source,state,item).run();
+          WHERE board_exports.state NOT IN ('paid','1')`).bind(kind,source,state,item).run();
         count++;
       } catch {
         console.error('Staff board export pending',kind,source);

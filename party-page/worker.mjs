@@ -58,7 +58,7 @@ export default {
     if (url.pathname === "/crew/boards/") url.pathname = "/crew/boards/index.html";
     if (url.pathname.startsWith("/api/crew/")) {
       const result = await handleCrew(request, env);
-      if (result.ok && ["/api/crew/payout", "/api/crew/admin/paid"].includes(url.pathname)) ctx.waitUntil(syncBoards(env));
+      if (result.ok && ["/api/crew/payout", "/api/crew/admin/paid", "/api/crew/help"].includes(url.pathname)) ctx.waitUntil(syncBoards(env));
       return result;
     }
     if (url.pathname === "/crew" || url.pathname === "/crew/") url.pathname = "/crew/index.html";

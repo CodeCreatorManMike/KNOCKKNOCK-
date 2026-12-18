@@ -31,3 +31,24 @@ test('exports every form, reconciles imports and retries without sending bank de
   assert.equal(seen.at(-1).data.group,'paid');
   assert.equal(await syncBoards(env,null,{send}),0);
 });
+
+test('exports promoter support messages and updates their resolved status', async () => {
+  const sqlite = new DatabaseSync(':memory:');
+  for (const file of ['crew.sql','crew-operations.sql','site-export.sql'])
+    sqlite.exec(readFileSync(new URL(file,import.meta.url),'utf8'));
+  const id = '148437f1-4eee-4887-8e3b-901c94dc56be';
+  sqlite.prepare('INSERT INTO crew_help(id,email,topic,message,created) VALUES (?,?,?,?,?)')
+    .run(id,'support@example.invalid','Ticket sales','Example request','2026-12-18');
+  const env = {DB:localD1(sqlite)};
+  const exported = [];
+  const send = async (kind,payload) => { exported.push({kind,payload}); return payload.id; };
+  assert.equal(await syncBoards(env,null,{send}),1);
+  assert.equal(exported[0].payload.board,'promoter-support');
+  assert.deepEqual(exported[0].payload.values,{
+    email:'support@example.invalid',message:'Example request',received:'2026-12-18',reference:id
+  });
+  assert.equal(await syncBoards(env,null,{send}),0);
+  sqlite.exec('UPDATE crew_help SET resolved=1');
+  assert.equal(await syncBoards(env,null,{send}),1);
+  assert.equal(exported[1].payload.group,'resolved');
+});
