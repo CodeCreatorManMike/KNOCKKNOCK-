@@ -1,10 +1,9 @@
 import postgres from 'postgres';
-import poolerCA from './supabase/pooler-ca.json' with {type:'json'};
 import mapping from './monday-board.json' with {type:'json'};
 
 async function usingExport(env, fn) {
-  const sql = postgres(env.BOARD_DATABASE_URL, {
-    ssl: {rejectUnauthorized: true, ca:poolerCA}, max: 1, prepare: false, connect_timeout: 8
+  const sql = postgres(env.BOARD_DATABASE.connectionString, {
+    max: 1, prepare: false, connect_timeout: 8
   });
   try {
     return await fn(async (action, payload) => {
