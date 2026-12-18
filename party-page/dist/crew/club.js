@@ -1,6 +1,11 @@
 import { fillCup } from './cupman.js';
 const $ = id => document.getElementById(id);
-const firstReward = 20;
+const milestones = [
+  { count: 10, cash: 3, name: 'First round', art: '/assets/sticker-cup.webp' },
+  { count: 25, cash: 7, name: 'Flash mob', art: '/assets/sticker-camera.webp' },
+  { count: 50, cash: 10, name: 'Headliner', art: '/instagram/runner-ice-cube.jpg' },
+  { count: 100, cash: 20, name: 'Disco royalty', art: '/assets/disco-ball-360.webp' }
+];
 const pounds = pence => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: pence % 100 ? 2 : 0 }).format(pence / 100);
 const params = new URLSearchParams(location.search);
 const totalSales = data => data.events.reduce((sum, event) => sum + event.sold, 0);
@@ -92,20 +97,45 @@ $('sound').onclick = async () => {
 };
 function renderProgress(previous) {
   const sold = totalSales(account);
-  const reached = sold >= firstReward;
+  const settled = account.events.reduce((sum, event) => sum + event.settled, 0);
+  const current = milestones.findLast(milestone => milestone.count <= settled);
+  const next = milestones.find(milestone => milestone.count > settled);
   fillCup(sold, previous !== undefined && sold > previous);
   $('count').textContent = sold;
-  $('next-title').textContent = reached ? '20-ticket milestone reached' : 'First goal · 20 tickets';
-  const remaining = Math.max(0, firstReward - sold);
-  $('next-description').textContent = reached ? 'The team will confirm your qualifying sales.' :
-    remaining + (remaining === 1 ? ' ticket' : ' tickets') + ' to the first reward milestone.';
-  const progress = Math.min(firstReward, sold);
-  document.querySelector('.scorecard').style.setProperty('--level', (progress / firstReward * 100) + '%');
-  document.querySelector('.meter').setAttribute('aria-valuenow', progress);
-  $('first-reward').classList.toggle('earned', reached);
-  $('reward-state').textContent = reached ? 'Sales target met' : 'In progress';
+  $('tier-name').textContent = current?.name ?? 'New recruit';
+  $('tier-settled').textContent = settled + ' settled ' + (settled === 1 ? 'ticket' : 'tickets');
+  $('next-title').textContent = next ? next.name + ' · +' + pounds(next.cash * 100) : 'Top tier reached';
+  const remaining = next ? next.count - settled : 0;
+  $('next-description').textContent = next
+    ? remaining + (remaining === 1 ? ' more settled ticket' : ' more settled tickets') + ' to unlock your next bonus.'
+    : 'All four bonuses unlocked.';
+  const goal = next?.count ?? milestones.at(-1).count;
+  const progress = Math.min(goal, settled);
+  document.querySelector('.scorecard').style.setProperty('--level', (progress / goal * 100) + '%');
+  const meter = document.querySelector('.meter');
+  meter.setAttribute('aria-valuemax', goal);
+  meter.setAttribute('aria-valuenow', progress);
+  $('meter-goal').textContent = goal + ' tickets';
+  $('badge-count').textContent = milestones.filter(m => settled >= m.count).length + ' of ' + milestones.length + ' unlocked';
+  let bonuses = 0;
+  $('badges').replaceChildren(...milestones.map(m => {
+    bonuses += m.cash;
+    const tile = document.createElement('article');
+    const earned = settled >= m.count;
+    tile.className = 'badge' + (earned ? ' earned' : '') + (m === next ? ' next-tier' : '');
+    const art = document.createElement('img'); art.alt = ''; art.src = m.art;
+    const seal = document.createElement('div'); seal.className = 'seal'; seal.append(art);
+    const title = document.createElement('h3'); title.textContent = m.name;
+    const target = document.createElement('span'); target.textContent = m.count + ' settled tickets';
+    const bonus = document.createElement('strong'); bonus.textContent = '+' + pounds(m.cash * 100) + ' bonus';
+    const total = document.createElement('span'); total.textContent = pounds((m.count + bonuses) * 100) + ' total earned at this tier';
+    const state = document.createElement('span'); state.className = 'badge-state';
+    state.textContent = m === current ? 'Current tier' : m === next ? 'Next tier' : earned ? 'Unlocked' : 'Locked';
+    tile.append(seal, title, target, bonus, total, state);
+    return tile;
+  }));
   if (previous !== undefined && sold > previous) {
-    announceSale(reached && previous < firstReward);
+    announceSale(false);
     $('feedback').textContent = 'Ticket tally updated to ' + sold + '.';
   }
 }
@@ -141,14 +171,16 @@ function renderAccount(data) {
   }));
   if (!data.payouts.length) { const row = document.createElement('li'); row.textContent = 'No cash-outs yet.'; $('history').append(row); }
   const assets = data.assets || [];
-  $('campaign-assets').replaceChildren(...assets.map(asset => {
+  const isAnnouncement = asset => /^Announcement: /i.test(asset.title);
+  function assetCard(asset) {
     const row=document.createElement('article'), title=document.createElement('h3'), content=document.createElement(asset.kind==='message'?'p':'a');
-    title.textContent=asset.event_name+' · '+asset.title;
+    title.textContent=asset.event_name+' · '+asset.title.replace(/^Announcement: /i,'');
     if(asset.kind==='message') { content.textContent=asset.content; content.style.whiteSpace='pre-wrap'; }
     else { const link=eventLink(asset.content); if(link) { content.href=link; content.target='_blank'; content.rel='noopener noreferrer'; content.textContent=asset.kind==='story'?'Open story asset ↗':'Open asset ↗'; } }
     row.append(title,content); return row;
-  }));
-  $('assets-empty').hidden=assets.length>0;
+  }
+  $('announcement-assets').replaceChildren(...assets.filter(isAnnouncement).map(assetCard));
+  $('campaign-assets').replaceChildren(...assets.filter(asset => !isAnnouncement(asset)).map(assetCard));
   renderProgress(previous);
 }
 async function refresh() {
