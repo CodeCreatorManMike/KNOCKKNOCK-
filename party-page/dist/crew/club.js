@@ -167,17 +167,16 @@ function renderAccount(data) {
     const field = document.createElement('input');
     title.textContent = event.name;
     field.readOnly = true; field.value = event.url; field.setAttribute('aria-label',event.name+' ticket link');
-    copy.className='secondary'; copy.textContent='Copy link';
+    copy.className='secondary'; copy.textContent='Copy saved share link';
     copy.onclick=async () => {
       try { await navigator.clipboard.writeText(event.url); $('feedback').textContent='Ticket link copied.'; }
       catch { field.select(); $('feedback').textContent='Your ticket link is selected for copying.'; }
     };
     const open = document.createElement('a');
     open.href = eventLink(event.url); open.target = '_blank'; open.rel = 'noopener noreferrer';
-    open.textContent = 'Open ticket link ↗';
+    open.textContent = 'Open saved share link ↗';
     row.append(title,field,copy,open); return row;
   }));
-  $('link-empty').hidden = links.length > 0;
   $('history').replaceChildren(...data.payouts.map(p => {
     const row = document.createElement('li'), amt = document.createElement('b'), time = document.createElement('time'), status = document.createElement('span');
     amt.textContent = pounds(p.amount);
