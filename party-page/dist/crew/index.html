@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#fffbee"><title>Promoter club · Knock Knock</title>
-<link rel="icon" href="/assets/star-icon.png"><link rel="stylesheet" href="/crew/club.css?v=fixr-reps-1">
-<script src="/crew/club.js?v=fixr-reps-1" type="module"></script>
+<link rel="icon" href="/assets/star-icon.png"><link rel="stylesheet" href="/crew/club.css?v=reward-progress-1">
+<script src="/crew/club.js?v=reward-progress-1" type="module"></script>
 </head>
 <body>
 <header><div class="mast"><div class="wordmark">KNOCK KNOCK <b>✦</b></div><span class="club-label">Promoter club</span><button id="logout" class="plain" hidden>Sign out</button></div></header>
@@ -33,14 +33,35 @@
     <div class="side"><section class="balance card"><span class="label">Your current tier</span><h2 id="tier-name"></h2><p id="tier-settled"></p></section><section class="linkcard card"><h2>Your ticket links</h2><p>Sign in to FIXR, open Night Shift and copy your personal link. Share that link so FIXR can credit your sales.</p><a class="primary fixr-rep-link" href="https://reps.fixr.co/events" target="_blank" rel="noopener noreferrer">Open FIXR Rep Portal <span aria-hidden="true">↗</span></a><div id="links"></div></section></div>
   </div>
   <p id="feedback" class="message" role="status"></p>
-  <section class="payments" aria-labelledby="ticket-perks-title">
-    <div class="section-head"><h2 id="ticket-perks-title">Your complimentary tickets</h2></div>
+  <section class="rewards" aria-labelledby="reward-tiers-title">
+    <div class="section-head"><h2 id="reward-tiers-title">Your reward tiers</h2><span id="badge-count" class="label"></span></div>
     <div class="ticket-perks">
-      <article class="card perk-ticket"><span class="label">Starter allocation</span><h3>2 complimentary tickets</h3><p id="starter-ticket-status"></p><code id="starter-ticket-code" hidden></code></article>
-      <article class="card perk-ticket" id="bonus-ticket-card"><span class="label" id="bonus-ticket-label">Locked</span><h3>1 extra ticket at 10 sales</h3><progress id="bonus-ticket-progress" max="10" value="0" aria-label="Tickets sold towards your extra ticket"></progress><p id="bonus-ticket-status"></p><code id="bonus-ticket-code" hidden></code></article>
+      <article class="card perk-ticket perk-starter">
+        <span class="label">Starter allocation</span>
+        <h3>2 free tickets</h3>
+        <p id="starter-ticket-status"></p>
+        <code id="starter-ticket-code" hidden></code>
+      </article>
+      <article class="card perk-ticket perk-bonus" id="bonus-ticket-card" aria-labelledby="bonus-ticket-title">
+        <div class="perk-body">
+          <div class="perk-heading"><span class="label">First Round milestone</span><span class="badge-state" id="bonus-ticket-label">Locked</span></div>
+          <h3 id="bonus-ticket-title">Unlock 1 extra free ticket</h3>
+          <p>Sell 10 tickets through your personal FIXR links.</p>
+          <div class="perk-progress">
+            <div class="perk-progress-readout"><strong id="bonus-ticket-count">0 / 10 sold</strong><span id="bonus-ticket-remaining">10 to go</span></div>
+            <progress id="bonus-ticket-progress" max="10" value="0" aria-label="Tickets sold towards your extra free ticket"></progress>
+            <div class="perk-progress-ticks" aria-hidden="true"><span>0</span><span>5</span><span>10 sold</span></div>
+          </div>
+          <p id="bonus-ticket-status"></p>
+          <code id="bonus-ticket-code" hidden></code>
+        </div>
+        <div class="perk-stub" aria-hidden="true"><strong>+1</strong><span>FREE<br>TICKET</span></div>
+      </article>
     </div>
+    <p class="reward-intro">Cash tiers use settled sales. Earn £1 per settled ticket and a one-time cash bonus at each tier.</p>
+    <div id="badges"></div>
+    <p class="terms">Settled sales count across your events. Refunded tickets are deducted. Tier totals include your base earnings and all bonuses earned up to that tier.</p>
   </section>
-  <section class="rewards"><div class="section-head"><h2>Your reward tiers</h2><span id="badge-count" class="label"></span></div><p class="reward-intro">Earn £1 per settled ticket sold through your personal link, plus a one-time cash bonus each time you reach a new tier.</p><div id="badges"></div><p class="terms">Settled sales count across your events. Refunded tickets are deducted. Tier totals include your base earnings and all bonuses earned up to that tier.</p></section>
   <section class="payments" aria-labelledby="scheme-title"><div class="section-head"><h2 id="scheme-title">Event campaign kits</h2></div>
     <details class="announcement-folder"><summary><span class="folder-art" aria-hidden="true">✦</span><span>Announcements</span></summary>
       <div class="announcement-posters">

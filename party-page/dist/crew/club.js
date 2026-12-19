@@ -132,6 +132,12 @@ function renderProgress(previous) {
     const state = document.createElement('span'); state.className = 'badge-state';
     state.textContent = m === current ? 'Current tier' : m === next ? 'Next tier' : earned ? 'Unlocked' : 'Locked';
     tile.append(seal, title, target, bonus, total, state);
+    if (m === milestones[0]) {
+      const perkLink = document.createElement('a');
+      perkLink.href = '#bonus-ticket-card';
+      perkLink.textContent = '+1 free ticket at 10 sales';
+      tile.append(perkLink);
+    }
     return tile;
   }));
   if (previous !== undefined && sold > previous) {
@@ -144,12 +150,17 @@ function renderTicketPerks(data) {
   const perk = data.perk || {};
   const unlocked = Boolean(perk.unlocked);
   $('starter-ticket-status').textContent = perk.starter_code ? 'Use this code in FIXR checkout for your two tickets.' : 'Your code will appear once the team activates it in FIXR.';
-  $('bonus-ticket-label').textContent = unlocked ? 'Unlocked' : 'Locked';
+  const goal = Number($('bonus-ticket-progress').max);
+  const progress = unlocked ? goal : Math.min(goal,sold);
+  const remaining = goal - progress;
+  $('bonus-ticket-label').textContent = unlocked ? 'Unlocked' : remaining ? 'Locked' : 'Awaiting confirmation';
   $('bonus-ticket-card').classList.toggle('perk-unlocked', unlocked);
-  $('bonus-ticket-progress').value = unlocked ? 10 : Math.min(10,sold);
+  $('bonus-ticket-progress').value = progress;
+  $('bonus-ticket-count').textContent = progress + ' / ' + goal + ' sold';
+  $('bonus-ticket-remaining').textContent = unlocked ? 'Goal reached' : remaining ? remaining + ' to go' : 'Goal reached';
   $('bonus-ticket-status').textContent = unlocked
-    ? (perk.bonus_code ? 'Use this separate code in FIXR for one extra ticket.' : 'The team will create your one-ticket code in FIXR.')
-    : Math.min(10,sold) + ' of 10 tickets sold through your personal links.';
+    ? (perk.bonus_code ? 'Your extra ticket is ready. Use this code in FIXR checkout.' : 'You’ve earned it. Your FIXR code will appear here once the team activates it.')
+    : remaining ? 'Your extra ticket unlocks when the tenth sale is recorded.' : 'The team is confirming your unlock.';
   for (const [id,code] of [['starter-ticket-code',perk.starter_code],['bonus-ticket-code',perk.bonus_code]]) {
     $(id).textContent = code || '';
     $(id).hidden = !code;
@@ -157,6 +168,7 @@ function renderTicketPerks(data) {
 }
 function renderAccount(data) {
   const previous = account ? totalSales(account) : undefined;
+  const justUnlocked = previous !== undefined && !account.perk?.unlocked && data.perk?.unlocked;
   account = data;
   $('entry').hidden = true; $('dashboard').hidden = false;
   $('logout').hidden = false;
@@ -198,6 +210,10 @@ function renderAccount(data) {
   $('campaign-assets').replaceChildren(...assets.filter(asset => !isAnnouncement(asset)).map(assetCard));
   renderProgress(previous);
   renderTicketPerks(data);
+  if (justUnlocked) {
+    announceSale(true);
+    $('feedback').textContent = 'Extra free ticket unlocked!';
+  }
 }
 async function refresh() {
   const version = requestVersion;
