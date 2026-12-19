@@ -196,6 +196,36 @@ export async function handleCrew(request,env) {
         await db.prepare('DELETE FROM crew_access_sessions WHERE token=?').bind(key).run();
         return reply({},200,{'Set-Cookie':sessionCookie('',0)});
       }
+      if (action==='ticket-perks' || action==='ticket-perk-save') {
+        const email=normalEmail(data.email);
+        requireValue(emailOK(email) && await db.prepare(`SELECT email FROM crew_users WHERE email=?
+          UNION SELECT email FROM crew_invites WHERE email=?
+          UNION SELECT email FROM crew_invite_delivery WHERE email=?`).bind(email,email,email).first(),404,'Promoter record not found.');
+        await db.prepare("INSERT OR IGNORE INTO crew_ticket_perks(email,starter_code) VALUES(?,'KK-'||upper(hex(randomblob(5))))").bind(email).run();
+        const perk=()=>db.prepare('SELECT starter_code,starter_active,bonus_code,bonus_active,unlocked FROM crew_ticket_perks WHERE email=?').bind(email).first();
+        if (action==='ticket-perks') {
+          const {results:links}=await db.prepare('SELECT event,url,sold,settled,revision FROM crew_links WHERE user=? ORDER BY event').bind(email).all();
+          return reply({...await perk(),links});
+        }
+        if (data.kind==='starter') {
+          await db.prepare('UPDATE crew_ticket_perks SET starter_active=? WHERE email=?').bind(data.active === true ? 1 : 0,email).run();
+        } else {
+          const code=typeof data.code==='string' ? data.code.trim().toUpperCase() : '';
+          requireValue(data.kind==='bonus' && /^[A-Z0-9-]{3,32}$/.test(code),400,'Enter the FIXR code for the extra ticket.');
+          requireValue((await perk()).unlocked,409,'The promoter must reach 10 sales first.');
+          const conflict=await db.prepare('SELECT 1 FROM crew_ticket_perks WHERE starter_code=? OR (bonus_code=? AND email<>?)').bind(code,code,email).first();
+          requireValue(!conflict,409,'This code is already assigned.');
+          await db.prepare('UPDATE crew_ticket_perks SET bonus_code=?,bonus_active=? WHERE email=?').bind(code,data.active === true ? 1 : 0,email).run();
+        }
+        return reply(await perk());
+      }
+      if (action==='sale-snapshot') {
+        const email=normalEmail(data.email);
+        const link=await db.prepare(`SELECT l.url,e.name FROM crew_links l JOIN crew_events e ON e.id=l.event
+          WHERE l.user=? AND l.event=?`).bind(email,data.event).first();
+        requireValue(link,404,'Assign the event tracking link first.');
+        return await admin('sales',{email,event:data.event,name:link.name,url:link.url,sold:data.sold,settled:data.settled,revision:data.revision},db,env);
+      }
       if (action==='assign') {
         const email=normalEmail(data.email);
         requireValue(await db.prepare('SELECT 1 FROM crew_users WHERE email=?').bind(email).first(),404,'This email has no registered promoter account.');
@@ -278,7 +308,10 @@ export async function handleCrew(request,env) {
         db.prepare('SELECT amount,status,created FROM crew_payouts WHERE user=? ORDER BY created DESC').bind(email)
       ]);
       const assets=await db.prepare('SELECT event,event_name,title,kind,content FROM ops_assets WHERE visible=1 ORDER BY event_name,title').all();
-      return reply({email,events:events.results,assets:assets.results,available:Math.max(0,balance.results[0].available),payouts:payouts.results});
+      const perk=await db.prepare(`SELECT CASE WHEN starter_active=1 THEN starter_code END AS starter_code,
+        CASE WHEN bonus_active=1 AND unlocked=1 THEN bonus_code END AS bonus_code, unlocked
+        FROM crew_ticket_perks WHERE email=?`).bind(email).first();
+      return reply({email,events:events.results,assets:assets.results,perk,available:Math.max(0,balance.results[0].available),payouts:payouts.results});
     }
     if(path==='payout') {
       await checkPassword(db,email,data.password);

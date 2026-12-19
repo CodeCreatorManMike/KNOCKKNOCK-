@@ -139,6 +139,22 @@ function renderProgress(previous) {
     $('feedback').textContent = 'Ticket tally updated to ' + sold + '.';
   }
 }
+function renderTicketPerks(data) {
+  const sold = totalSales(data);
+  const perk = data.perk || {};
+  const unlocked = Boolean(perk.unlocked);
+  $('starter-ticket-status').textContent = perk.starter_code ? 'Use this code in FIXR checkout for your two tickets.' : 'Your code will appear once the team activates it in FIXR.';
+  $('bonus-ticket-label').textContent = unlocked ? 'Unlocked' : 'Locked';
+  $('bonus-ticket-card').classList.toggle('perk-unlocked', unlocked);
+  $('bonus-ticket-progress').value = unlocked ? 10 : Math.min(10,sold);
+  $('bonus-ticket-status').textContent = unlocked
+    ? (perk.bonus_code ? 'Use this separate code in FIXR for one extra ticket.' : 'The team will create your one-ticket code in FIXR.')
+    : Math.min(10,sold) + ' of 10 tickets sold through your personal links.';
+  for (const [id,code] of [['starter-ticket-code',perk.starter_code],['bonus-ticket-code',perk.bonus_code]]) {
+    $(id).textContent = code || '';
+    $(id).hidden = !code;
+  }
+}
 function renderAccount(data) {
   const previous = account ? totalSales(account) : undefined;
   account = data;
@@ -182,6 +198,7 @@ function renderAccount(data) {
   $('announcement-assets').replaceChildren(...assets.filter(isAnnouncement).map(assetCard));
   $('campaign-assets').replaceChildren(...assets.filter(asset => !isAnnouncement(asset)).map(assetCard));
   renderProgress(previous);
+  renderTicketPerks(data);
 }
 async function refresh() {
   const version = requestVersion;

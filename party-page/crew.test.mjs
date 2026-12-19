@@ -51,7 +51,7 @@ function setup(t) {
   const sqlite = new DatabaseSync(':memory:');
   t.after(() => sqlite.close());
   sqlite.exec(schema);
-  for (const file of ['crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql']) {
+  for (const file of ['crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql','crew-ticket-perks.sql']) {
     sqlite.exec(readFileSync(new URL(file, import.meta.url), 'utf8'));
   }
   const env = {
@@ -230,4 +230,30 @@ test('campaign assets are private until visible and only admin sessions can chan
   profile=await (await call('me',undefined,{cookie})).json();
   assert.equal(profile.assets.length,1);
   assert.equal(profile.assets[0].title,'Story');
+});
+
+test('complimentary tickets stay private, unlock once at 10 sales and queue one alert per increase',async t=>{
+  const {call,join,sqlite}=setup(t);
+  const cookie=await join(alice);
+  const other=await join(bob);
+  const words=randomBytes(32).toString('hex');
+  sqlite.prepare('INSERT INTO crew_access_sessions VALUES(?,unixepoch()+3600)').run(createHash('sha256').update(words).digest('hex'));
+  const adminCookie={cookie:'__Host-crew-access='+words};
+  const access=(route,data)=>call('access/'+route,{email:alice,...data},adminCookie);
+  const sales={email:alice,event:'night-shift',name:'Night Shift',url:'https://fixr.co/event/night-shift',settled:0};
+  const profile=async current=>(await call('me',undefined,{cookie:current})).json();
+  assert.equal((await profile(cookie)).perk.starter_code,null);
+  const starter=(await (await access('ticket-perks',{})).json()).starter_code;
+  assert.ok((await access('ticket-perk-save',{kind:'starter',active:true})).ok);
+  assert.equal((await profile(cookie)).perk.starter_code,starter);
+  assert.equal((await profile(other)).perk.starter_code,null);
+  assert.equal((await access('ticket-perk-save',{kind:'bonus',code:'ONE-TICKET',active:true})).status,409);
+  assert.ok((await call('admin/sales',{...sales,sold:9,revision:1},{admin:true})).ok);
+  assert.equal((await profile(cookie)).perk.unlocked,0);
+  assert.ok((await call('admin/sales',{...sales,sold:10,revision:2},{admin:true})).ok);
+  assert.equal((await profile(cookie)).perk.unlocked,1);
+  assert.ok((await access('ticket-perk-save',{kind:'bonus',code:'ONE-TICKET',active:true})).ok);
+  assert.equal((await profile(cookie)).perk.bonus_code,'ONE-TICKET');
+  assert.ok((await call('admin/sales',{...sales,sold:10,revision:2},{admin:true})).ok);
+  assert.deepEqual(sqlite.prepare('SELECT tickets,milestone FROM crew_sale_alerts ORDER BY id').all().map(r=>[r.tickets,r.milestone]),[[9,0],[1,1]]);
 });

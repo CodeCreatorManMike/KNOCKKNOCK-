@@ -125,3 +125,28 @@ export async function runScheduled(event, env) {
     await db.prepare("UPDATE delivery SET state='idle' WHERE key=? AND state='running'").bind(key).run();
   }
 }
+
+export async function sendPromoterSaleAlerts(env) {
+  const now = Math.floor(Date.now()/1000);
+  const db = env.DB;
+  const {results} = await db.prepare('SELECT * FROM crew_sale_alerts WHERE message_id IS NULL AND retry_at<=? ORDER BY id LIMIT 10').bind(now).all();
+  if (!results.length) return;
+  let token;
+  try { token = await accessToken(env); }
+  catch { console.error(JSON.stringify({event:'promoter_sale_alert_oauth_failed'})); return; }
+  for (const sale of results) {
+    const lease = now+600;
+    const claim = await db.prepare('UPDATE crew_sale_alerts SET retry_at=? WHERE id=? AND message_id IS NULL AND retry_at<=?').bind(lease,sale.id,now).run();
+    if (!claim.meta.changes) continue;
+    try {
+      const subject=sale.milestone ? 'Knock Knock: promoter unlocked an extra ticket' : 'Knock Knock: promoter ticket sales';
+      const body=[sale.email, 'New ticket sales: '+sale.tickets,'Lifetime tickets sold: '+sale.lifetime,
+        ...(sale.event ? ['Event ID: '+sale.event] : []),
+        ...(sale.milestone ? ['Create a separate one-ticket complimentary code in FIXR, then activate it on the promoter’s admin profile.'] : []),
+        'https://knockknockox.com/crew/admin.html?page=promoters&email='+encodeURIComponent(sale.email)].join('\n');
+      const receipt=await mail(token,subject,body,null);
+      if (!receipt?.id) throw new Error('Missing Gmail receipt');
+      await db.prepare('UPDATE crew_sale_alerts SET message_id=?,retry_at=0 WHERE id=? AND retry_at=?').bind(receipt.id,sale.id,lease).run();
+    } catch { console.error(JSON.stringify({event:'promoter_sale_alert_retry',alert:sale.id})); }
+  }
+}
