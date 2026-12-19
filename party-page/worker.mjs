@@ -1,6 +1,6 @@
 import { handleCrew, sendQueuedInvites } from './crew.mjs';
 import { syncBoards } from './site-export.mjs';
-import { runScheduled, sendPromoterSaleAlerts } from "./notifications.mjs";
+import { runScheduled, sendPromoterSaleAlerts, sendSupportNotifications } from "./notifications.mjs";
 import survey from "./dist/survey.json" with { type: "json" };
 const djPlatforms = ['instagram', 'tiktok', 'snapchat'];
 const djSocialFields = Object.fromEntries(djPlatforms.flatMap(key => [[key, 120], [key + '_followers', 10]]));
@@ -50,7 +50,7 @@ const londonClock = new Intl.DateTimeFormat("sv-SE", {
 
 export default {
   async scheduled(event, env) {
-    await Promise.all([sendQueuedInvites(env), runScheduled(event, env), syncBoards(env), sendPromoterSaleAlerts(env)]);
+    await Promise.all([sendQueuedInvites(env), runScheduled(event, env), syncBoards(env), sendPromoterSaleAlerts(env), sendSupportNotifications(env)]);
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -60,6 +60,7 @@ export default {
       const result = await handleCrew(request, env);
       if (result.ok && ["/api/crew/payout", "/api/crew/admin/paid", "/api/crew/help"].includes(url.pathname)) ctx.waitUntil(syncBoards(env));
       if (result.ok && ["/api/crew/admin/sales","/api/crew/access/sale-snapshot"].includes(url.pathname)) ctx.waitUntil(sendPromoterSaleAlerts(env));
+      if (result.ok && url.pathname === "/api/crew/help") ctx.waitUntil(sendSupportNotifications(env));
       return result;
     }
     if (url.pathname === "/crew" || url.pathname === "/crew/") url.pathname = "/crew/index.html";

@@ -5,11 +5,11 @@ function element(tag, text) {
   return node;
 }
 
-function display(value) {
+export function display(value) {
   if (value == null || value === '') return '';
   if (Array.isArray(value)) return value.map(display).filter(Boolean).join(', ');
   if (typeof value === 'object') {
-    for (const key of ['display_value', 'text', 'label', 'name', 'email', 'date']) {
+    for (const key of ['display_value', 'text', 'label', 'name', 'email', 'date', 'url', 'phone']) {
       if (value[key] != null && value[key] !== '') return display(value[key]);
     }
     return Object.entries(value).map(([key, entry]) => key + ': ' + display(entry)).join(' · ');
@@ -17,7 +17,52 @@ function display(value) {
   return String(value);
 }
 
-export function renderBoard(container, board, edit) {
+const fieldTypes = new Set(['text','long_text','numbers','date','email','phone','link','status','dropdown','checkbox']);
+export const editable = column => fieldTypes.has(column.type) && !['text_mm9qf8x1','text_mm9zash6'].includes(column.id);
+
+function safeLink(raw) {
+  try {
+    const url = new URL(raw);
+    if (['https:','http:'].includes(url.protocol) && !url.username && !url.password) return url.href;
+  } catch {}
+  return '';
+}
+
+function formatCell(cell, raw, column) {
+  const value = display(raw);
+  if (!value) return;
+  const timestamp = column.type === 'date' && /^\d{4}-\d{2}-\d{2}/.test(value)
+    ? new Date(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value) ? value.replace(' ', 'T') + 'Z' : value)
+    : null;
+  if (['status','dropdown','checkbox'].includes(column.type)) {
+    const status = element('span', column.type === 'checkbox' ? (raw === true ? 'Yes' : 'No') : value);
+    status.className = 'cell-status';
+    if (/^(?:paid|done|approved|resolved|complete|completed)$/i.test(value)) status.classList.add('status-done');
+    if (/waiting|pending|open|needs/i.test(value)) status.classList.add('status-pending');
+    if (/cancel|reject|blocked/i.test(value)) status.classList.add('status-blocked');
+    cell.append(status);
+  } else if (timestamp && Number.isFinite(timestamp.getTime())) {
+    cell.append(element('time',new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeZone:'Europe/London',
+      ...(value.length>10 ? {timeStyle:'short'} : {})}).format(timestamp)));
+  } else if (column.type === 'numbers' && Number.isFinite(Number(value))) {
+    cell.classList.add('cell-number');
+    const format = column.title.includes('£') ? {style:'currency',currency:'GBP'} :
+      /(?:rate|%)/i.test(column.title) ? {maximumFractionDigits:4} : {maximumFractionDigits:6};
+    cell.textContent=new Intl.NumberFormat('en-GB',format).format(Number(value));
+  } else if (column.type === 'long_text' && value.length > 100) {
+    const detail=element('details');
+    detail.append(element('summary',value.slice(0,90)+'…'),element('p',value));
+    cell.append(detail);
+  } else {
+    const url=column.type==='link' ? safeLink(raw?.url || value) : '';
+    if (url) {
+      const link=element('a',value);
+      link.href=url;link.target='_blank';link.rel='noopener noreferrer';cell.append(link);
+    } else cell.textContent=value;
+  }
+}
+
+export function renderBoard(container, board, edit, editColumn) {
   const filter = element('input');
   filter.type = 'search';
   filter.placeholder = 'Search this board';
@@ -57,6 +102,11 @@ export function renderBoard(container, board, edit) {
           draw();
         };
         cell.append(button);
+        const rename = element('button', '✎');
+        rename.className = 'column-edit';
+        rename.setAttribute('aria-label','Rename column '+column.title);
+        rename.onclick = () => editColumn(column);
+        cell.append(rename);
         header.append(cell);
       }
       const body = table.createTBody();
@@ -67,7 +117,15 @@ export function renderBoard(container, board, edit) {
           button.onclick = () => edit(row);
           tr.insertCell().append(button);
         }
-        for (const col of columns) tr.insertCell().textContent = value(row, col);
+        for (const col of columns) {
+          const cell = tr.insertCell();
+          formatCell(cell, col.type === 'name' ? row.title : row.values[col.id], col);
+          if (editable(col) || col.type === 'name') {
+            cell.classList.add('editable-cell');
+            cell.title='Double-click to edit';
+            cell.ondblclick = () => edit(row,col);
+          }
+        }
       }
       content.append(table);
     }

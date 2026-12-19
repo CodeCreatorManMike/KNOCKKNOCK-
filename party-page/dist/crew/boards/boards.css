@@ -1,1 +1,11 @@
 main{max-width:95rem;margin:2rem auto;padding:0 1rem}#login{max-width:27rem;margin:4rem auto;padding:2rem}label{display:grid;gap:.4rem;margin-bottom:1rem}#workspace>label{display:inline-grid;min-width:16rem}button,select,input{font:inherit}#grid>input{margin:1rem 0;padding:.65rem}.board-scroll{overflow-x:auto}.board-scroll table{border-collapse:collapse;width:max-content;min-width:100%;margin:0 0 2rem;background:#fffcf2;color:#26151b}.board-scroll caption{text-align:left;font-weight:700;padding:.75rem;background:#81263b;color:white}.board-scroll td,.board-scroll th{border:1px solid #dfd6cc;padding:.6rem;text-align:left;max-width:32rem;overflow-wrap:anywhere}.board-scroll th{background:#f2e8da}.board-scroll th button{border:0;background:transparent;color:inherit;cursor:pointer}.board-scroll tbody tr:nth-child(even){background:#faf4e9}
+.board-actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:.9rem}
+#workspace>h1{font-size:clamp(2rem,5vw,3.75rem)}
+#column-editor,#editor{width:min(36rem,calc(100% - 2rem));max-height:85vh;overflow:auto}
+.board-scroll th{white-space:nowrap}.board-scroll td.cell-number{text-align:right;font-variant-numeric:tabular-nums}
+.board-scroll td.editable-cell:hover{background:#fff1bb}
+.board-scroll .column-edit{font-size:.85rem;border-left:1px solid #b29b9b;margin-left:.35rem;padding-left:.35rem}
+.cell-status{display:inline-block;padding:.25em .55em;border-radius:.6rem;background:#eddfed;color:#4b244a;white-space:normal}
+.status-done{background:#d5efdc;color:#155832}.status-pending{background:#fff0c5;color:#704901}.status-blocked{background:#ffe1df;color:#8b221e}
+.board-scroll details summary{cursor:pointer}.board-scroll details p{white-space:pre-wrap;margin:.45rem 0}
+#column-type-label[hidden],#activate[hidden]{display:none}

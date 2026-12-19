@@ -150,3 +150,34 @@ export async function sendPromoterSaleAlerts(env) {
     } catch { console.error(JSON.stringify({event:'promoter_sale_alert_retry',alert:sale.id})); }
   }
 }
+
+export async function sendSupportNotifications(env) {
+  const db = env.DB;
+  const now = Math.floor(Date.now()/1000);
+  const {results} = await db.prepare(`SELECT h.id,h.email,h.topic,h.created FROM crew_help h
+    LEFT JOIN crew_help_delivery d ON d.id=h.id
+    WHERE d.gmail_id IS NULL AND COALESCE(d.retry_at,0)<=? ORDER BY h.created LIMIT 10`).bind(now).all();
+  if (!results.length) return;
+  let token;
+  try {
+    token = await accessToken(env);
+    if (!token) throw new Error('Missing token');
+  } catch {
+    console.error(JSON.stringify({event:'support_email_oauth_failed'}));
+    return;
+  }
+  for (const item of results) {
+    const lease=now+300;
+    const claim=await db.prepare(`INSERT INTO crew_help_delivery(id,retry_at) VALUES(?,?)
+      ON CONFLICT(id) DO UPDATE SET retry_at=excluded.retry_at WHERE gmail_id IS NULL AND retry_at<=?`).bind(item.id,lease,now).run();
+    if (!claim.meta.changes) continue;
+    try {
+      const text=['Promoter: '+item.email,'Category: '+item.topic,'Submitted: '+item.created,'Reference: '+item.id,
+        '', 'Read and manage the message on the staff support board.',
+        'https://knockknockox.com/crew/boards/?board=promoter-support'].join('\n');
+      const receipt=await mail(token,'Knock Knock promoter support',text,null);
+      if (!receipt?.id) throw new Error('Missing Gmail receipt');
+      await db.prepare('UPDATE crew_help_delivery SET gmail_id=?,retry_at=0 WHERE id=? AND retry_at=?').bind(receipt.id,item.id,lease).run();
+    } catch { console.error(JSON.stringify({event:'support_email_pending_retry',reference:item.id})); }
+  }
+}
