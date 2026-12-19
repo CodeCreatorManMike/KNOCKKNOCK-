@@ -61,6 +61,7 @@ export default {
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname === "/crew/admin" || url.pathname === "/crew/admin/") url.pathname = "/crew/admin.html";
     if (url.pathname === "/crew/boards") return Response.redirect(new URL("/crew/boards/", url), 302);
     if (url.pathname === "/crew/boards/") url.pathname = "/crew/boards/index.html";
     if (url.pathname.startsWith("/api/crew/")) {

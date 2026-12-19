@@ -62,7 +62,7 @@
     "directory": "./party-page/dist",
     "binding": "ASSETS",
     "html_handling": "none",
-    "run_worker_first": ["/", "/crew", "/crew/", "/crew/finance", "/crew/finance/", "/crew/boards", "/crew/boards/", "/api/*"]
+    "run_worker_first": ["/", "/crew", "/crew/", "/crew/finance", "/crew/finance/", "/crew/boards", "/crew/boards/", "/crew/admin", "/crew/admin/", "/api/*"]
   },
   "hyperdrive": [{"binding": "BOARD_DATABASE", "id": "1d2e11d0f14342539c0751c35d096fa9"}],
   "d1_databases": [
