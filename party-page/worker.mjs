@@ -1,6 +1,8 @@
 import { handleCrew, sendQueuedInvites } from './crew.mjs';
 import { syncBoards } from './site-export.mjs';
-import { runScheduled } from "./notifications.mjs";
+import { syncMonday } from "./monday.mjs";
+import { syncCrewPayouts } from "./crew-monday.mjs";
+import { londonMeetingStart, runScheduled } from "./notifications.mjs";
 import survey from "./dist/survey.json" with { type: "json" };
 const djPlatforms = ['instagram', 'tiktok', 'snapchat'];
 const djSocialFields = Object.fromEntries(djPlatforms.flatMap(key => [[key, 120], [key + '_followers', 10]]));
@@ -43,14 +45,19 @@ async function readForm(request) {
   return size ? new URLSearchParams(body + decoder.decode()) : null;
 }
 
-const londonClock = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit",
-  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
-
 export default {
   async scheduled(event, env) {
-    await Promise.all([sendQueuedInvites(env), runScheduled(event, env), syncBoards(env)]);
+    const jobs = [
+      ['promoter_invites', () => sendQueuedInvites(env)],
+      ['google_notifications', () => runScheduled(event, env)],
+      ['staff_boards', () => syncBoards(env)],
+      ['monday_submissions', () => syncMonday(env)],
+      ['monday_payouts', () => syncCrewPayouts(env)]
+    ];
+    await Promise.all(jobs.map(async ([task, run]) => {
+      try { await run(); }
+      catch { console.error(JSON.stringify({event:'scheduled_task_failed',task})); }
+    }));
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -119,12 +126,9 @@ export default {
         return reply(400, "Enter a UK mobile number, for example 07700 900123.");
     }
     if (entry.date) {
-      const parsed = new Date(entry.date + "T00:00:00Z");
-      if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10) !== entry.date ||
-          !/^([01]\d|2[0-3]):[0-5]\d$/.test(entry.time))
-        return reply(400, "Check the fields and try again.");
-      if (entry.date + " " + entry.time <= londonClock.format(new Date()))
-        return reply(400, "Choose a future meeting time.");
+      const start = londonMeetingStart(entry.date,entry.time);
+      if (!start) return reply(400, "Choose a valid, unambiguous UK meeting time.");
+      if (start <= new Date()) return reply(400, "Choose a future meeting time.");
     }
     const newsletter = url.pathname === "/api/newsletter";
     if (newsletter && entry.consent !== "Email me about Knock Knock events and offers.")

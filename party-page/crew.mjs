@@ -2,7 +2,7 @@ import {promoterApplications} from './site-export.mjs';
 import {operations} from './crew-operations.mjs';
 
 import {handleFinance} from './finance.mjs';
-import {sendCrewInvite} from './notifications.mjs';
+import {notificationStatus,sendCrewInvite} from './notifications.mjs';
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -93,7 +93,7 @@ async function admin(action,data,db,env) {
 }
 async function finishInvite(env,email,invite,token,origin,send) {
   const db=env.DB;
-  const link=origin+'/crew/#invite='+invite;
+  const link=(env.CREW_PUBLIC_ORIGIN || origin)+'/crew/#invite='+invite;
   let gmailId=null;
   if(send) {
     try { gmailId=await sendCrewInvite(env,email,link); }
@@ -101,6 +101,13 @@ async function finishInvite(env,email,invite,token,origin,send) {
       const rejected=/^(Reconnect the team Gmail|Could not connect to Gmail|Google API request failed: 4)/.test(error.message);
       await db.prepare('UPDATE crew_invite_delivery SET state=? WHERE email=? AND token=?')
         .bind(rejected?'failed':'unconfirmed',email,token).run();
+      console.error(JSON.stringify({event:'promoter_invitation_failed',state:rejected?'failed':'unconfirmed'}));
+      const manual = await db.prepare(`INSERT OR IGNORE INTO crew_invites SELECT email,token FROM crew_invite_delivery
+        WHERE email=? AND token=? AND NOT EXISTS(SELECT 1 FROM crew_users WHERE email=?)`).bind(email,token,email).run();
+      if (manual.meta.changes) {
+        await db.prepare('UPDATE crew_invite_delivery SET issued_token=token,expires=attempted+604800 WHERE email=? AND token=?').bind(email,token).run();
+        return reply({link,message:rejected?'Gmail did not send the invitation. Copy this seven-day link to share privately.':'Gmail did not confirm the send. This seven-day link can be shared privately if needed.'});
+      }
       const message=error.message.startsWith('Reconnect') ? error.message :
         rejected ? 'Gmail did not send the invitation. Check the team Gmail connection and retry.' :
         'Gmail did not confirm the send. Check Sent mail before retrying.';
@@ -192,6 +199,7 @@ export async function handleCrew(request,env) {
         return reply({promoters:results});
       }
       if (action==='session') return reply({});
+      if (action==='notification-status') return reply({delivery:await notificationStatus(db)});
       if (action==='logout') {
         await db.prepare('DELETE FROM crew_access_sessions WHERE token=?').bind(key).run();
         return reply({},200,{'Set-Cookie':sessionCookie('',0)});

@@ -58,6 +58,7 @@ function setup(t) {
     DB: localD1(sqlite),
     CREW_BANK_KEY: randomBytes(32).toString('base64'),
     CREW_ADMIN_TOKEN: randomBytes(32).toString('hex'),
+    GOOGLE_CLIENT_ID: 'test', GOOGLE_CLIENT_SECRET: 'test', GOOGLE_REFRESH_TOKEN: 'test',
   };
   async function call(route, body, { cookie, admin = false } = {}) {
     const headers = new Headers({ origin });
@@ -195,12 +196,12 @@ test('admin email invite preserves previous access on Gmail rejection and record
   t.mock.method(globalThis,'fetch',async (url,request)=>{
     if(url.includes('oauth2.googleapis.com')) return connected ? Response.json({access_token:'test'}) :
       Response.json({error:'invalid_grant'},{status:400});
-    assert.equal(url,'https://www.googleapis.com/gmail/v1/users/me/messages/send');
+    assert.equal(url,'https://www.googleapis.com/gmail/v1/users/knockknockox%40gmail.com/messages/send');
     const mime=Buffer.from(JSON.parse(request.body).raw,'base64url').toString();
     assert.match(mime,/From: knockknockox@gmail.com/);
     assert.ok(mime.includes('To: '+alice));
     assert.match(mime,/multipart\/alternative/);
-    const html=Buffer.from(mime.split('Content-Type: text/html')[1].split('\r\n\r\n')[1].split('--knockknock-')[0],'base64').toString();
+    const html=Buffer.from(mime.split('Content-Type: text/html')[1].split('\r\n\r\n')[1].split('--kk-alt-')[0],'base64').toString();
     assert.match(html,/Activate my dashboard/);
     assert.match(html,/crew\/#invite=/);
     return Response.json({id:'test-message-id'});
