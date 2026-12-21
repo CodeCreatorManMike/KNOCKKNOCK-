@@ -41,11 +41,10 @@ h1,h2,h3,p{margin:0}h1,.entry-form h2,.section-head h2,.score-content h2,.linkca
 .announcement-posters figure{margin:0}
 .announcement-posters img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:contain;background:#f3eddf;border:2px solid var(--black);border-radius:10px}
 .announcement-posters figcaption{margin-top:8px}
-.ticket-perks{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.6fr);gap:16px;margin:16px 0 24px}
+.ticket-perks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:12px 0 0}
 .perk-ticket{display:grid;gap:10px;padding:20px;background:var(--paper);min-width:0}
 .perk-ticket h3{font:900 clamp(1.35rem,3vw,2rem)/1.05 Georgia,serif}
-.perk-starter{align-content:start}
-.perk-bonus{grid-template-columns:minmax(0,1fr) clamp(65px,15%,108px);padding:0;gap:0;scroll-margin-top:1rem;overflow:hidden}
+.perk-starter,.perk-bonus{grid-template-columns:minmax(0,1fr) clamp(65px,15%,108px);padding:0;gap:0;scroll-margin-top:1rem;overflow:hidden}
 .perk-body{display:grid;gap:10px;padding:clamp(14px,3vw,24px);min-width:0}
 .perk-heading,.perk-progress-readout{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 10px}
 .perk-progress{display:grid;gap:5px}
@@ -61,5 +60,17 @@ h1,h2,h3,p{margin:0}h1,.entry-form h2,.section-head h2,.score-content h2,.linkca
 .perk-unlocked{background:#fff4c6}
 .perk-unlocked .badge-state{background:var(--black);color:white}
 .badge a{font-size:.9rem;font-weight:700;margin-top:6px}
-@media(max-width:700px){.ticket-perks{grid-template-columns:1fr}.perk-bonus{grid-row:1}}
+.giveaway{margin:16px 0 24px;scroll-margin-top:1rem}
+.giveaway h2{font:900 clamp(1.75rem,4vw,2.8rem)/1.05 Georgia,serif;margin:6px 0}
+.giveaway-shortcut{align-self:center}
+.perk-starter{background:#fff4c6}
+.perk-starter .perk-stub{background:#fdc6d9}
+.perk-code{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.perk-copy-status:empty{display:none}
+.perk-copy-status{font-size:.85rem}
+@media(max-width:760px){
+  .ticket-perks{grid-template-columns:1fr}
+  #dashboard .title-row{align-items:flex-start;flex-direction:column}
+  .giveaway-shortcut{align-self:flex-start}
+}
 .fixr-rep-link{display:inline-flex;align-items:center;gap:.5rem;margin:.85rem 0;text-decoration:none}

@@ -53,6 +53,11 @@ function clearSession() {
   clearInterval(polling);
   polling = null;
   account = null;
+  for (const kind of ['starter', 'bonus']) {
+    $(kind + '-ticket-share').hidden = true;
+    $(kind + '-ticket-code').textContent = '';
+    $(kind + '-ticket-copy-status').textContent = '';
+  }
   $('dashboard').hidden = true;
   $('entry').hidden = false;
   $('help-form').reset();
@@ -149,7 +154,10 @@ function renderTicketPerks(data) {
   const sold = totalSales(data);
   const perk = data.perk || {};
   const unlocked = Boolean(perk.unlocked);
-  $('starter-ticket-status').textContent = perk.starter_code ? 'Use this code in FIXR checkout for your two tickets.' : 'Your code will appear once the team activates it in FIXR.';
+  $('starter-ticket-label').textContent = perk.starter_active ? 'Ready to share' : 'FIXR setup pending';
+  $('starter-ticket-status').textContent = perk.starter_active
+    ? 'Send your code to anyone. They enter it at FIXR checkout for Night Shift. It covers up to two tickets total.'
+    : 'Your two tickets are reserved. Wait until your code is marked ready before sharing it.';
   const goal = Number($('bonus-ticket-progress').max);
   const progress = unlocked ? goal : Math.min(goal,sold);
   const remaining = goal - progress;
@@ -161,10 +169,33 @@ function renderTicketPerks(data) {
   $('bonus-ticket-status').textContent = unlocked
     ? (perk.bonus_code ? 'Your extra ticket is ready. Use this code in FIXR checkout.' : 'You’ve earned it. Your FIXR code will appear here once the team activates it.')
     : remaining ? 'Your extra ticket unlocks when the tenth sale is recorded.' : 'The team is confirming your unlock.';
-  for (const [id,code] of [['starter-ticket-code',perk.starter_code],['bonus-ticket-code',perk.bonus_code]]) {
-    $(id).textContent = code || '';
-    $(id).hidden = !code;
+  for (const [kind,code] of [['starter',perk.starter_code],['bonus',perk.bonus_code]]) {
+    const codeField = $(kind + '-ticket-code');
+    if (codeField.textContent !== (code || '')) {
+      $(kind + '-ticket-copy-status').textContent = '';
+      codeField.textContent = code || '';
+    }
+    $(kind + '-ticket-share').hidden = !code;
   }
+}
+for (const kind of ['starter', 'bonus']) {
+  $(kind + '-ticket-copy').onclick = async () => {
+    const code = account?.perk?.[kind + '_code'];
+    if (!code) return;
+    const status = $(kind + '-ticket-copy-status');
+    try {
+      await navigator.clipboard.writeText(code);
+      if (account?.perk?.[kind + '_code'] === code) status.textContent = 'Code copied.';
+    } catch {
+      if (account?.perk?.[kind + '_code'] !== code) return;
+      const range = document.createRange();
+      range.selectNodeContents($(kind + '-ticket-code'));
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      status.textContent = 'Code selected. Copy it manually.';
+    }
+  };
 }
 function renderAccount(data) {
   const previous = account ? totalSales(account) : undefined;

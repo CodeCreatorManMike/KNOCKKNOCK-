@@ -308,7 +308,7 @@ export async function handleCrew(request,env) {
         db.prepare('SELECT amount,status,created FROM crew_payouts WHERE user=? ORDER BY created DESC').bind(email)
       ]);
       const assets=await db.prepare('SELECT event,event_name,title,kind,content FROM ops_assets WHERE visible=1 ORDER BY event_name,title').all();
-      const perk=await db.prepare(`SELECT CASE WHEN starter_active=1 THEN starter_code END AS starter_code,
+      const perk=await db.prepare(`SELECT starter_code, starter_active,
         CASE WHEN bonus_active=1 AND unlocked=1 THEN bonus_code END AS bonus_code, unlocked
         FROM crew_ticket_perks WHERE email=?`).bind(email).first();
       return reply({email,events:events.results,assets:assets.results,perk,available:Math.max(0,balance.results[0].available),payouts:payouts.results});

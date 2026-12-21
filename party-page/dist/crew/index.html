@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#fffbee"><title>Promoter club · Knock Knock</title>
-<link rel="icon" href="/assets/star-icon.png"><link rel="stylesheet" href="/crew/club.css?v=fixr-portal-only">
-<script src="/crew/club.js?v=fixr-portal-only" type="module"></script>
+<link rel="icon" href="/assets/star-icon.png"><link rel="stylesheet" href="/crew/club.css?v=ticket-giveaway-1">
+<script src="/crew/club.js?v=ticket-giveaway-1" type="module"></script>
 </head>
 <body>
 <header><div class="mast"><div class="wordmark">KNOCK KNOCK <b>✦</b></div><span class="club-label">Promoter club</span><button id="logout" class="plain" hidden>Sign out</button></div></header>
@@ -22,7 +22,7 @@
 
 <section id="dashboard" hidden>
 
-  <div class="title-row"><div><span class="label">Promoter dashboard</span><h1>Backstage <em>club.</em></h1></div>
+  <div class="title-row"><div><span class="label">Promoter dashboard</span><h1>Backstage <em>club.</em></h1></div><a class="primary giveaway-shortcut" href="#ticket-giveaway">Start here · Give away 2 tickets <span aria-hidden="true">↓</span></a>
   </div>
   <div class="spread">
     <section class="scorecard"><div class="score-content"><span class="tag">Lifetime ticket sales</span><div class="tally"><strong id="count">0</strong> <span>tickets sold</span></div>
@@ -35,17 +35,32 @@
   <p id="feedback" class="message" role="status"></p>
   <section class="rewards" aria-labelledby="reward-tiers-title">
     <div class="section-head"><h2 id="reward-tiers-title">Your reward tiers</h2><span id="badge-count" class="label"></span></div>
+    <p class="reward-intro">Cash tiers use settled sales. Earn £1 per settled ticket and a one-time cash bonus at each tier.</p>
+    <div id="badges"></div>
+    <p class="terms">Settled sales count across your events. Refunded tickets are deducted. Tier totals include your base earnings and all bonuses earned up to that tier.</p>
+  </section>
+  <section class="payments" aria-labelledby="scheme-title"><div class="section-head"><h2 id="scheme-title">Event campaign kits</h2></div>
+    <section class="giveaway" id="ticket-giveaway" aria-labelledby="giveaway-title">
+      <span class="label">Step 1</span>
+      <h2 id="giveaway-title">Give away your free tickets</h2>
     <div class="ticket-perks">
-      <article class="card perk-ticket perk-starter">
-        <span class="label">Starter allocation</span>
-        <h3>2 free tickets</h3>
-        <p id="starter-ticket-status"></p>
-        <code id="starter-ticket-code" hidden></code>
+      <article class="card perk-ticket perk-starter" aria-labelledby="starter-ticket-title">
+        <div class="perk-body">
+          <div class="perk-heading"><span class="label">Night Shift at The Baron</span><span class="badge-state" id="starter-ticket-label">FIXR setup pending</span></div>
+          <h3 id="starter-ticket-title">2 free tickets to give away</h3>
+          <p id="starter-ticket-status"></p>
+          <div class="perk-code" id="starter-ticket-share" hidden>
+            <code id="starter-ticket-code"></code>
+            <button type="button" class="primary" id="starter-ticket-copy">Copy promo code</button>
+          </div>
+          <p class="perk-copy-status" id="starter-ticket-copy-status" role="status"></p>
+        </div>
+        <div class="perk-stub" aria-hidden="true"><strong>2</strong><span>FREE<br>TICKETS</span></div>
       </article>
       <article class="card perk-ticket perk-bonus" id="bonus-ticket-card" aria-labelledby="bonus-ticket-title">
         <div class="perk-body">
           <div class="perk-heading"><span class="label">First Round milestone</span><span class="badge-state" id="bonus-ticket-label">Locked</span></div>
-          <h3 id="bonus-ticket-title">Unlock 1 extra free ticket</h3>
+          <h3 id="bonus-ticket-title">Unlock your third ticket</h3>
           <p>Sell 10 tickets through your personal FIXR links.</p>
           <div class="perk-progress">
             <div class="perk-progress-readout"><strong id="bonus-ticket-count">0 / 10 sold</strong><span id="bonus-ticket-remaining">10 to go</span></div>
@@ -53,16 +68,16 @@
             <div class="perk-progress-ticks" aria-hidden="true"><span>0</span><span>5</span><span>10 sold</span></div>
           </div>
           <p id="bonus-ticket-status"></p>
-          <code id="bonus-ticket-code" hidden></code>
+          <div class="perk-code" id="bonus-ticket-share" hidden>
+            <code id="bonus-ticket-code"></code>
+            <button type="button" class="primary" id="bonus-ticket-copy">Copy extra ticket code</button>
+          </div>
+          <p class="perk-copy-status" id="bonus-ticket-copy-status" role="status"></p>
         </div>
         <div class="perk-stub" aria-hidden="true"><strong>+1</strong><span>FREE<br>TICKET</span></div>
       </article>
     </div>
-    <p class="reward-intro">Cash tiers use settled sales. Earn £1 per settled ticket and a one-time cash bonus at each tier.</p>
-    <div id="badges"></div>
-    <p class="terms">Settled sales count across your events. Refunded tickets are deducted. Tier totals include your base earnings and all bonuses earned up to that tier.</p>
-  </section>
-  <section class="payments" aria-labelledby="scheme-title"><div class="section-head"><h2 id="scheme-title">Event campaign kits</h2></div>
+    </section>
     <details class="announcement-folder"><summary><span class="folder-art" aria-hidden="true">✦</span><span>Announcements</span></summary>
       <div class="announcement-posters">
         <figure><a href="/crew/announcements/night-shift-story.webp" target="_blank" rel="noopener"><img src="/crew/announcements/night-shift-story.webp" width="941" height="1672" loading="lazy" alt="Night Shift story announcement with Knock Knock and The Baron mascots"></a><figcaption>Night Shift story · <a href="/crew/announcements/night-shift-story.webp" download>Download</a></figcaption></figure>
