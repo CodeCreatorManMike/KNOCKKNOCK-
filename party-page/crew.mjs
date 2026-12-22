@@ -2,7 +2,7 @@ import {promoterApplications} from './site-export.mjs';
 import {operations} from './crew-operations.mjs';
 
 import {handleFinance} from './finance.mjs';
-import {sendCrewInvite} from './notifications.mjs';
+import {sendCrewInvite, sendCrewPasswordEmail} from './notifications.mjs';
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -44,6 +44,7 @@ async function checkPassword(db,email,password) {
   const row=await db.prepare('SELECT salt,hash FROM crew_users WHERE email=?').bind(email).first();
   const result=await passwordHash(password,row?.salt || 'unknown account');
   requireValue(row && result===row.hash,401,'Check your email and password.');
+  return row.hash;
 }
 async function bankCipher(env,mode,value,id) {
   const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(env.CREW_BANK_KEY),c=>c.charCodeAt(0)),{name:'AES-GCM'},false,[mode]);
@@ -132,7 +133,27 @@ export async function sendQueuedInvites(env) {
     if (claimed.meta.changes) await finishInvite(env,previous.email,invite,token,env.CREW_PUBLIC_ORIGIN,true);
   }
 }
-export async function handleCrew(request,env) {
+async function startPasswordReset(env,email) {
+  const db=env.DB;
+  const resetKey=random(), token=await digest(resetKey);
+  const issued=await db.prepare(`INSERT INTO crew_password_resets(token,email,issued,expires)
+    SELECT ?,email,unixepoch(),unixepoch()+1800 FROM crew_users WHERE email=?
+    AND NOT EXISTS(SELECT 1 FROM crew_password_resets WHERE email=? AND issued>unixepoch()-300)`)
+    .bind(token,email,email).run();
+  if (!issued.meta.changes) return;
+  const link=new URL('/crew/',env.CREW_PUBLIC_ORIGIN);
+  link.hash='reset='+resetKey;
+  await sendCrewPasswordEmail(env,email,link.href);
+}
+function passwordMailTask(ctx,task) {
+  const delivery=task.catch(error=>{
+    const code=/^Google (?:authorisation failed|API request failed): (invalid_grant|invalid_client|unauthorized_client|[0-9]{3})$/.exec(error.message)?.[1];
+    console.error(JSON.stringify({event:'crew_password_email_failed',code:code || 'unconfirmed'}));
+  });
+  return ctx ? ctx.waitUntil(delivery) : delivery;
+}
+
+export async function handleCrew(request,env,ctx) {
   try {
     const url=new URL(request.url), path=url.pathname.slice('/api/crew/'.length), db=env.DB;
     requireValue(request.method===(path==='me'?'GET':'POST'),405,'Method unavailable.');
@@ -263,6 +284,28 @@ export async function handleCrew(request,env) {
       return reply({reference:id},201);
     }
     if(isAdmin) return await admin(path.slice(6),data,db,env);
+    if(path==='password-reset/request') {
+      const email=normalEmail(data.email);
+      requireValue(emailOK(email),400,'Enter a valid email address.');
+      await limitAttempts(db,'password-reset-request:'+(request.headers.get('CF-Connecting-IP') || 'local'));
+      await passwordMailTask(ctx,startPasswordReset(env,email));
+      return reply({message:'If an account exists for that email, you’ll receive a reset link. Check your inbox and spam folder.'},202);
+    }
+    if(path==='password-reset/complete') {
+      await limitAttempts(db,'password-reset-complete:'+(request.headers.get('CF-Connecting-IP') || 'local'));
+      requireValue(typeof data.token==='string' && /^[a-f0-9]{64}$/.test(data.token),400,'This reset link is invalid or expired.');
+      requireValue(typeof data.password==='string' && data.password.length>=12 && data.password.length<=128,400,'Choose a password between 12 and 128 characters.');
+      const key=await digest(data.token);
+      const reset=await db.prepare('SELECT email FROM crew_password_resets WHERE token=? AND expires>unixepoch()').bind(key).first();
+      requireValue(reset,400,'This reset link is invalid or expired.');
+      const salt=random(), hash=await passwordHash(data.password,salt);
+      const updated=await db.prepare(`UPDATE crew_users SET salt=?,hash=? WHERE email=?
+        AND EXISTS(SELECT 1 FROM crew_password_resets WHERE token=? AND email=crew_users.email AND expires>unixepoch())`)
+        .bind(salt,hash,reset.email,key).run();
+      requireValue(updated.meta.changes,400,'This reset link is invalid or expired.');
+      await passwordMailTask(ctx,sendCrewPasswordEmail(env,reset.email));
+      return reply({},200,{'Set-Cookie':cookie('',0)});
+    }
     if(['register','login','payout'].includes(path)) {
       await limitAttempts(db,path+':'+(request.headers.get('CF-Connecting-IP') || 'local'));
       requireValue(typeof data.password==='string' && data.password.length>=1 && data.password.length<=256,400,'Enter your password.');
@@ -270,6 +313,7 @@ export async function handleCrew(request,env) {
     if(path==='register' || path==='login') {
       const email=normalEmail(data.email);
       requireValue(emailOK(email),400,'Enter a valid email.');
+      let accountHash;
       if(path==='register') {
         requireValue(data.password.length>=12 && typeof data.invite==='string' && data.invite.length>=16,400,'Use your invite and a password of at least 12 characters.');
         if (/^\d{13}-/.test(data.invite)) requireValue(Date.now()-Number(data.invite.slice(0,13))<=604800000,403,'Invitation expired. Ask the team for a new link.');
@@ -286,9 +330,12 @@ export async function handleCrew(request,env) {
           db.prepare('DELETE FROM crew_invites WHERE email=? AND EXISTS (SELECT 1 FROM crew_users WHERE email=?)').bind(email,email)
         ]);
         requireValue(inserted[0].meta.changes,409,'Account already registered or invite used.');
-      } else await checkPassword(db,email,data.password);
+        accountHash=hash;
+      } else accountHash=await checkPassword(db,email,data.password);
       const token=random();
-      await db.prepare('INSERT INTO crew_sessions VALUES(?,?,unixepoch()+604800)').bind(await digest(token),email).run();
+      const issued=await db.prepare(`INSERT INTO crew_sessions(token,user,expires)
+        SELECT ?,email,unixepoch()+604800 FROM crew_users WHERE email=? AND hash=?`).bind(await digest(token),email,accountHash).run();
+      requireValue(issued.meta.changes,401,'Check your email and password.');
       return reply({email},200,{'Set-Cookie':cookie(token,604800)});
     }
     const token=request.headers.get('Cookie')?.split(/;\s*/).find(c=>c.startsWith(cookieName+'='))?.slice(cookieName.length+1);

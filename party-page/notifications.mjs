@@ -65,6 +65,19 @@ export async function sendCrewInvite(env,email,link) {
   return result.id;
 }
 
+export async function sendCrewPasswordEmail(env,email,link) {
+  const token=await accessToken(env);
+  if (!token) throw new Error('Missing Google access token.');
+  const subject=link ? 'Reset your Knock Knock promoter password' : 'Your Knock Knock promoter password changed';
+  const text=link
+    ? ['Reset your Knock Knock promoter password', '', 'Open this link to choose a new password:', link, '',
+      'This link expires in 30 minutes and can only be used once. If you did not request this, you can ignore this email.'].join('\n')
+    : 'Your promoter password has changed, and your old sessions have been signed out. If this wasn’t you, contact knockknockox@gmail.com.';
+  const receipt=await mail(token,subject,text,null,email);
+  if (!receipt?.id) throw new Error('Gmail did not confirm the send.');
+  return receipt.id;
+}
+
 async function meeting(token, row, data) {
   // Stable Calendar ID makes retrying a partially delivered submission safe.
   const id = "cc" + row.id.toString(16).padStart(12,"0");

@@ -9,6 +9,7 @@ const milestones = [
 const pounds = pence => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: pence % 100 ? 2 : 0 }).format(pence / 100);
 const params = new URLSearchParams(location.search);
 const totalSales = data => data.events.reduce((sum, event) => sum + event.sold, 0);
+let resetToken = '';
 let account, registering = false, audio, polling, refreshing = false, requestVersion = 0;
 
 async function api(route, body) {
@@ -31,6 +32,7 @@ function setRegistration(value) {
   $('auth-submit').textContent = value ? 'Create account' : 'Sign in';
   $('auth-intro').textContent = value ? 'Use the invite code from the Knock Knock team.' : 'Get your ticket link, track your sales and collect your rewards.';
   $('switch').hidden = !value;
+  $('forgot-password').hidden = value;
   $('invite-label').hidden = !value;
   $('auth').elements.invite.required = value;
   $('auth').elements.password.autocomplete = value ? 'new-password' : 'current-password';
@@ -38,6 +40,65 @@ function setRegistration(value) {
   $('auth-message').textContent = '';
 }
 $('switch').onclick = () => setRegistration(false);
+
+function showRecovery(complete) {
+  $('sign-in-panel').hidden = true;
+  $('recovery-panel').hidden = false;
+  $('recovery-request').hidden = complete;
+  $('recovery-complete').hidden = !complete;
+  $('recovery-resend').hidden = !complete;
+  $('recovery-heading').textContent = complete ? 'Choose a new password' : 'Reset your password';
+  $('recovery-message').textContent = '';
+  $('recovery-heading').focus();
+}
+function leaveRecovery() {
+  resetToken = '';
+  $('recovery-complete').reset();
+  $('recovery-panel').hidden = true;
+  $('sign-in-panel').hidden = false;
+  setRegistration(false);
+  $('auth').elements.email.focus();
+}
+$('forgot-password').onclick = () => {
+  $('recovery-request').elements.email.value = $('auth').elements.email.value;
+  $('auth').elements.password.value = '';
+  showRecovery(false);
+};
+$('recovery-back').onclick = leaveRecovery;
+$('recovery-resend').onclick = () => {
+  resetToken = '';
+  $('recovery-complete').reset();
+  showRecovery(false);
+};
+$('recovery-request').onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = event.submitter;
+  button.disabled = true;
+  try {
+    const result = await api('password-reset/request', {email:form.elements.email.value});
+    $('recovery-message').textContent = result.message;
+  } catch (error) { $('recovery-message').textContent = error.message; }
+  finally { button.disabled = false; }
+};
+$('recovery-complete').onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const password = form.elements.password.value;
+  if (password !== form.elements.confirmation.value) {
+    $('recovery-message').textContent = 'The passwords don’t match.';
+    form.elements.confirmation.focus();
+    return;
+  }
+  const button = event.submitter;
+  button.disabled = true;
+  try {
+    await api('password-reset/complete',{token:resetToken,password});
+    leaveRecovery();
+    $('auth-message').textContent = 'Password updated. Sign in with your new password.';
+  } catch (error) { $('recovery-message').textContent = error.message; }
+  finally { button.disabled = false; }
+};
 $('auth').onsubmit = async e => {
   e.preventDefault();
   $('auth-submit').disabled = true;
@@ -245,9 +306,20 @@ async function refresh() {
     } finally { refreshing = false; }
   }, 30000);
 }
-  const invite = new URLSearchParams(location.hash.slice(1)).get('invite') || params.get('invite');
-  if (invite) { $('auth').elements.invite.value = invite; setRegistration(true); history.replaceState(null, '', location.pathname); }
+const hash = new URLSearchParams(location.hash.slice(1));
+const invite = hash.get('invite') || params.get('invite');
+if (hash.has('reset')) {
+  resetToken = hash.get('reset');
+  history.replaceState(null, '', location.pathname);
+  showRecovery(true);
+} else {
+  if (invite) {
+    $('auth').elements.invite.value = invite;
+    setRegistration(true);
+    history.replaceState(null, '', location.pathname);
+  }
   refresh().catch(err => { if (err.status !== 401) $('auth-message').textContent = err.message; });
+}
 
 $('help-form').onsubmit = async e => {
   e.preventDefault();

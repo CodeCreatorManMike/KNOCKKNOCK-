@@ -50,14 +50,15 @@ const londonClock = new Intl.DateTimeFormat("sv-SE", {
 
 export default {
   async scheduled(event, env) {
-    await Promise.all([sendQueuedInvites(env), runScheduled(event, env), syncBoards(env), sendPromoterSaleAlerts(env), sendSupportNotifications(env)]);
+    await Promise.all([sendQueuedInvites(env), runScheduled(event, env), syncBoards(env), sendPromoterSaleAlerts(env), sendSupportNotifications(env),
+      env.DB.prepare('DELETE FROM crew_password_resets WHERE expires<=unixepoch()').run()]);
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/crew/boards") return Response.redirect(new URL("/crew/boards/", url), 302);
     if (url.pathname === "/crew/boards/") url.pathname = "/crew/boards/index.html";
     if (url.pathname.startsWith("/api/crew/")) {
-      const result = await handleCrew(request, env);
+      const result = await handleCrew(request, env, ctx);
       if (result.ok && ["/api/crew/payout", "/api/crew/admin/paid", "/api/crew/help"].includes(url.pathname)) ctx.waitUntil(syncBoards(env));
       if (result.ok && ["/api/crew/admin/sales","/api/crew/access/sale-snapshot"].includes(url.pathname)) ctx.waitUntil(sendPromoterSaleAlerts(env));
       if (result.ok && url.pathname === "/api/crew/help") ctx.waitUntil(sendSupportNotifications(env));

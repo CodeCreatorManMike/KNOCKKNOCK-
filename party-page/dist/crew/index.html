@@ -4,20 +4,36 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#fffbee"><title>Promoter club · Knock Knock</title>
-<link rel="icon" href="/assets/star-icon.png"><link rel="stylesheet" href="/crew/club.css?v=ticket-giveaway-1">
-<script src="/crew/club.js?v=ticket-giveaway-1" type="module"></script>
+<link rel="icon" href="/assets/star-icon.png"><link rel="stylesheet" href="/crew/club.css?v=promoter-recovery-1">
+<script src="/crew/club.js?v=promoter-recovery-1" type="module"></script>
 </head>
 <body>
 <header><div class="mast"><div class="wordmark">KNOCK KNOCK <b>✦</b></div><span class="club-label">Promoter club</span><button id="logout" class="plain" hidden>Sign out</button></div></header>
 <main>
 <section id="entry" class="entry">
   <div class="pass-art"><div class="tag">Promoter club</div><h1>Staff<br><em>entrance.</em></h1><img src="/assets/cup-640.webp" alt="" width="330" height="330"><span class="ticket-stub">KNOCK KNOCK · OXFORD</span><span class="pass-star" aria-hidden="true">✦</span><div class="checks"></div></div>
-  <div class="entry-form"><h2 id="auth-heading">Sign in</h2><p id="auth-intro">Get your ticket link, track your sales and collect your rewards.</p>
+  <div class="entry-form"><div id="sign-in-panel"><h2 id="auth-heading">Sign in</h2><p id="auth-intro">Get your ticket link, track your sales and collect your rewards.</p>
   <form id="auth"><label>Email address<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
   <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
   <label id="invite-label" hidden>Invite code<input name="invite" autocomplete="off"></label>
   <button class="primary" id="auth-submit">Sign in</button><p role="status" class="message" id="auth-message"></p></form>
+  <button class="plain" id="forgot-password" type="button">Forgot your password?</button>
   <button class="plain" id="switch" hidden>Already registered? Sign in</button></div>
+  <div id="recovery-panel" hidden>
+    <h2 id="recovery-heading" tabindex="-1">Reset your password</h2>
+    <form id="recovery-request"><p>Enter the email address you use for your promoter dashboard.</p>
+      <label>Email address<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+      <button class="primary" type="submit">Email me a reset link</button>
+    </form>
+    <form id="recovery-complete" hidden><p>Choose a new password with at least 12 characters.</p>
+      <label>New password<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
+      <label>Confirm new password<input name="confirmation" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
+      <button class="primary" type="submit">Save new password</button>
+    </form>
+    <p role="status" class="message" id="recovery-message"></p>
+    <button class="plain" type="button" id="recovery-back">Back to sign in</button>
+    <button class="plain" type="button" id="recovery-resend" hidden>Request a new link</button>
+  </div></div>
 </section>
 
 <section id="dashboard" hidden>

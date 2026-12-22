@@ -51,11 +51,12 @@ function setup(t) {
   const sqlite = new DatabaseSync(':memory:');
   t.after(() => sqlite.close());
   sqlite.exec(schema);
-  for (const file of ['crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql','crew-ticket-perks.sql']) {
+  for (const file of ['crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql','crew-ticket-perks.sql','crew-password-reset.sql']) {
     sqlite.exec(readFileSync(new URL(file, import.meta.url), 'utf8'));
   }
   const env = {
     DB: localD1(sqlite),
+    CREW_PUBLIC_ORIGIN: origin,
     CREW_BANK_KEY: randomBytes(32).toString('base64'),
     CREW_ADMIN_TOKEN: randomBytes(32).toString('hex'),
   };
@@ -262,4 +263,50 @@ test('complimentary tickets stay private, unlock once at 10 sales and queue one 
   assert.equal((await profile(cookie)).perk.bonus_code,'ONE-TICKET');
   assert.ok((await call('admin/sales',{...sales,sold:10,revision:2},{admin:true})).ok);
   assert.deepEqual(sqlite.prepare('SELECT tickets,milestone FROM crew_sale_alerts ORDER BY id').all().map(r=>[r.tickets,r.milestone]),[[9,0],[1,1]]);
+});
+
+test('email recovery keeps accounts private and consumes valid links only once', async t => {
+  const {call,join,sqlite,event}=setup(t);
+  const originalSession=await join(alice);
+  const otherSession=await join(bob);
+  event(alice,'night-shift',8,7);
+  const messages=[];
+  t.mock.method(globalThis,'fetch',async (url,options)=>{
+    if (url==='https://oauth2.googleapis.com/token') return Response.json({access_token:'mock'});
+    assert.equal(url,'https://www.googleapis.com/gmail/v1/users/me/messages/send');
+    const mime=Buffer.from(JSON.parse(options.body).raw,'base64url').toString();
+    const body=Buffer.from(mime.split('\r\n\r\n').at(-1).split('\r\n--')[0],'base64').toString();
+    messages.push({mime,body});
+    return Response.json({id:'gmail-mock'});
+  });
+  const requestReset=email=>call('password-reset/request',{email});
+  const response=await requestReset(alice.toUpperCase());
+  assert.equal(response.status,202);
+  assert.deepEqual(await response.json(),await (await requestReset('missing@example.org')).json());
+  assert.equal((await requestReset(alice)).status,202);
+  assert.equal(messages.length,1);
+  assert.match(messages[0].mime,/To: alice@example.org/);
+  assert.match(messages[0].body,/https:\/\/promoters\.example\/crew\/#reset=/);
+  const resetKey=()=>messages.at(-1).body.match(/#reset=([0-9a-f]{64})/)[1];
+  const expired=resetKey();
+  const stored=sqlite.prepare('SELECT token FROM crew_password_resets').get();
+  assert.equal(stored.token,createHash('sha256').update(expired).digest('hex'));
+  sqlite.exec("UPDATE crew_password_resets SET expires=unixepoch()-1, issued=unixepoch()-1801");
+  const changedPassword='a-new-night-shift-password';
+  const complete=(token,pw=changedPassword)=>call('password-reset/complete',{token,password:pw});
+  assert.equal((await complete(expired)).status,400);
+  assert.equal((await requestReset(alice)).status,202);
+  const token=resetKey();
+  assert.equal((await complete(token,'short')).status,400);
+  const results=await Promise.all([complete(token),complete(token)]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,400]);
+  assert.equal((await call('me',undefined,{cookie:originalSession})).status,401);
+  assert.equal((await call('me',undefined,{cookie:otherSession})).status,200);
+  assert.equal((await call('login',{email:alice,password})).status,401);
+  const login=await call('login',{email:alice,password:changedPassword});
+  assert.ok(login.ok);
+  const recovered=await (await call('me',undefined,{cookie:login.headers.get('set-cookie').split(';')[0]})).json();
+  assert.equal(recovered.events[0].sold,8);
+  assert.equal(sqlite.prepare('SELECT count(*) AS count FROM crew_password_resets').get().count,0);
+  assert.match(messages.at(-1).mime,/Subject: Your Knock Knock promoter password changed/);
 });
