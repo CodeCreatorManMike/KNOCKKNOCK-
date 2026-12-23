@@ -143,10 +143,12 @@ async function startPasswordReset(env,email) {
   if (!issued.meta.changes) return;
   const link=new URL('/crew/',env.CREW_PUBLIC_ORIGIN);
   link.hash='reset='+resetKey;
-  await sendCrewPasswordEmail(env,email,link.href);
+  return sendCrewPasswordEmail(env,email,link.href);
 }
 function passwordMailTask(ctx,task) {
-  const delivery=task.catch(error=>{
+  const delivery=task.then(receipt=>{
+    if (receipt) console.info(JSON.stringify({event:'crew_password_email_accepted'}));
+  }).catch(error=>{
     const code=/^(?:Google (?:authorisation failed|API request failed):|Promoter email provider returned) (invalid_grant|invalid_client|unauthorized_client|[0-9]{3})$/.exec(error.message)?.[1];
     console.error(JSON.stringify({event:'crew_password_email_failed',code:code || 'unconfirmed'}));
   });
