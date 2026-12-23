@@ -2,7 +2,7 @@ import {promoterApplications} from './site-export.mjs';
 import {operations} from './crew-operations.mjs';
 
 import {handleFinance} from './finance.mjs';
-import {sendCrewInvite, sendCrewPasswordEmail} from './notifications.mjs';
+import {sendCrewInvite, sendCrewPasswordEmail, promoterEmailEnabled} from './notifications.mjs';
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -99,12 +99,12 @@ async function finishInvite(env,email,invite,token,origin,send) {
   if(send) {
     try { gmailId=await sendCrewInvite(env,email,link); }
     catch(error) {
-      const rejected=/^(Reconnect the team Gmail|Could not connect to Gmail|Google API request failed: 4)/.test(error.message);
+      const rejected=error.rejected || /^(Reconnect the team Gmail|Google API request failed: 4)/.test(error.message);
       await db.prepare('UPDATE crew_invite_delivery SET state=? WHERE email=? AND token=?')
         .bind(rejected?'failed':'unconfirmed',email,token).run();
       const message=error.message.startsWith('Reconnect') ? error.message :
-        rejected ? 'Gmail did not send the invitation. Check the team Gmail connection and retry.' :
-        'Gmail did not confirm the send. Check Sent mail before retrying.';
+        rejected ? 'The email service rejected the invitation. Check delivery settings and retry.' :
+        'The email service did not confirm the send. Check delivery before retrying.';
       return reply({error:message},502);
     }
   }
@@ -115,12 +115,12 @@ async function finishInvite(env,email,invite,token,origin,send) {
       .bind(gmailId?'sent':'link',gmailId,email,token)
   ]);
   requireValue(issued[0].meta.changes,409,'The promoter account or invitation changed. Refresh the roster.');
-  return reply({link,message:gmailId?'Gmail accepted the invitation for '+email+'.':'Invitation ready for '+email+'.'});
+  return reply({link,message:gmailId?'The email service accepted the invitation for '+email+'.':'Invitation ready for '+email+'.'});
 }
 
 // Only explicitly queued, previously rejected sends are eligible for recovery.
 export async function sendQueuedInvites(env) {
-  if (!env.CREW_PUBLIC_ORIGIN) return;
+  if (!env.CREW_PUBLIC_ORIGIN || !promoterEmailEnabled(env)) return;
   const {results}=await env.DB.prepare(`SELECT email,token FROM crew_invite_delivery
     WHERE state='queued' AND NOT EXISTS (SELECT 1 FROM crew_users WHERE email=crew_invite_delivery.email)
     ORDER BY attempted LIMIT 5`).all();
@@ -263,6 +263,7 @@ export async function handleCrew(request,env,ctx) {
       const email=normalEmail(data.email);
       requireValue(emailOK(email) && /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email),400,'Enter one valid email address.');
       requireValue(!await db.prepare('SELECT 1 FROM crew_users WHERE email=?').bind(email).first(),409,'This promoter already has an account.');
+      requireValue(data.send!==true || promoterEmailEnabled(env),503,'Invitation email is temporarily unavailable. Use Copy invitation link to share it directly.');
       const invite=Date.now()+'-'+random();
       const token=await digest(invite);
       const reserved=await db.prepare(`INSERT INTO crew_invite_delivery(email,token,state,attempted)
@@ -285,6 +286,7 @@ export async function handleCrew(request,env,ctx) {
     }
     if(isAdmin) return await admin(path.slice(6),data,db,env);
     if(path==='password-reset/request') {
+      requireValue(promoterEmailEnabled(env),503,'Reset email is temporarily unavailable. Contact promoter support for help.');
       const email=normalEmail(data.email);
       requireValue(emailOK(email),400,'Enter a valid email address.');
       await limitAttempts(db,'password-reset-request:'+(request.headers.get('CF-Connecting-IP') || 'local'));
@@ -303,7 +305,7 @@ export async function handleCrew(request,env,ctx) {
         AND EXISTS(SELECT 1 FROM crew_password_resets WHERE token=? AND email=crew_users.email AND expires>unixepoch())`)
         .bind(salt,hash,reset.email,key).run();
       requireValue(updated.meta.changes,400,'This reset link is invalid or expired.');
-      await passwordMailTask(ctx,sendCrewPasswordEmail(env,reset.email));
+      if (promoterEmailEnabled(env)) await passwordMailTask(ctx,sendCrewPasswordEmail(env,reset.email));
       return reply({},200,{'Set-Cookie':cookie('',0)});
     }
     if(['register','login','payout'].includes(path)) {

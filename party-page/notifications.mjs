@@ -2,6 +2,8 @@ import {promoterInvitation} from './crew-email.mjs';
 // Form notifications go to the team. Promoter invitations use a validated recipient.
 const TEAM = "knockknockox@gmail.com";
 const GOOGLE = "https://www.googleapis.com";
+const TEAM_SENDER = "notifications@notify.knockknockox.com";
+const PROMOTER_SENDER = "Knock Knock <promoters@accounts.knockknockox.com>";
 const WEEKLY = "0 9 * * MON";
 
 async function accessToken(env) {
@@ -50,32 +52,67 @@ async function mail(token, subject, text, attachment, recipient = TEAM, html) {
   return google(token, "/gmail/v1/users/me/messages/send", {method:"POST", body:JSON.stringify({raw})});
 }
 
-export async function sendCrewInvite(env,email,link) {
-  const {text,html}=promoterInvitation(email,link);
-  let token;
-  try { token = await accessToken(env); }
-  catch (error) {
-    console.error(error.message.startsWith('Google authorisation failed:') ? error.message : 'Google token request unavailable');
-    throw new Error(/invalid_grant|invalid_client|unauthorized_client/.test(error.message)
-      ? 'Reconnect the team Gmail account. Google rejected its saved authorisation.'
-      : 'Could not connect to Gmail. Please retry.');
+async function teamMailer(env) {
+  if (!env.TEAM_EMAIL) {
+    const token = await accessToken(env);
+    return (subject,text,attachment) => mail(token,subject,text,attachment);
   }
-  const result = await mail(token, 'You made the Knock Knock promoter crew',text,null,email,html);
-  if (!result?.id) throw new Error('Gmail did not confirm the send.');
+  return async (subject,text,attachment) => {
+    const receipt = await env.TEAM_EMAIL.send({
+      from:{email:TEAM_SENDER,name:'Knock Knock'},
+      to:TEAM,replyTo:TEAM,subject,text,
+      ...(attachment && {attachments:[{
+        filename:'knock-knock-entries.json',type:'application/json',
+        disposition:'attachment',content:base64(attachment)
+      }]})
+    });
+    if (!receipt?.messageId) throw new Error('Missing email receipt');
+    return {id:receipt.messageId};
+  };
+}
+
+export const promoterEmailEnabled = env => Boolean(env.RESEND_API_KEY || !env.TEAM_EMAIL);
+
+async function sendPromoterEmail(env,email,subject,text,html) {
+  if (env.RESEND_API_KEY) {
+    const response = await fetch('https://api.resend.com/emails',{
+      method:'POST',signal:AbortSignal.timeout(10000),
+      headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},
+      body:JSON.stringify({from:PROMOTER_SENDER,to:[email],reply_to:TEAM,subject,text,html})
+    });
+    if (!response.ok) {
+      const error=new Error('Promoter email provider returned '+response.status);
+      error.rejected=response.status>=400 && response.status<500 && response.status!==408;
+      throw error;
+    }
+    const data=await response.json();
+    if (!data?.id) throw new Error('Missing email receipt');
+    return data.id;
+  }
+  const token=await accessToken(env);
+  if (!token) throw new Error('Missing Google access token.');
+  const result=await mail(token,subject,text,null,email,html);
+  if (!result?.id) throw new Error('Missing email receipt');
   return result.id;
 }
 
+export async function sendCrewInvite(env,email,link) {
+  const {text,html}=promoterInvitation(email,link);
+  try { return await sendPromoterEmail(env,email,'You made the Knock Knock promoter crew',text,html); }
+  catch (error) {
+    if (/^Google authorisation failed: (invalid_grant|invalid_client|unauthorized_client)$/.test(error.message))
+      throw new Error('Reconnect the team Gmail account. Google rejected its saved authorisation.');
+    throw error;
+  }
+}
+
 export async function sendCrewPasswordEmail(env,email,link) {
-  const token=await accessToken(env);
-  if (!token) throw new Error('Missing Google access token.');
   const subject=link ? 'Reset your Knock Knock promoter password' : 'Your Knock Knock promoter password changed';
   const text=link
     ? ['Reset your Knock Knock promoter password', '', 'Open this link to choose a new password:', link, '',
       'This link expires in 30 minutes and can only be used once. If you did not request this, you can ignore this email.'].join('\n')
     : 'Your promoter password has changed, and your old sessions have been signed out. If this wasn’t you, contact knockknockox@gmail.com.';
-  const receipt=await mail(token,subject,text,null,email);
-  if (!receipt?.id) throw new Error('Gmail did not confirm the send.');
-  return receipt.id;
+  return sendPromoterEmail(env,email,subject,text);
 }
 
 async function meeting(token, row, data) {
@@ -106,7 +143,7 @@ async function meeting(token, row, data) {
 }
 
 export async function runScheduled(event, env) {
-  if (!env.GOOGLE_REFRESH_TOKEN || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return;
+  if (!env.TEAM_EMAIL && (!env.GOOGLE_REFRESH_TOKEN || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET)) return;
   const db = env.DB;
   await db.exec("CREATE TABLE IF NOT EXISTS delivery (key TEXT PRIMARY KEY, state TEXT, started INTEGER)");
   await db.exec("CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY, kind TEXT, received TEXT, details TEXT)");
@@ -120,17 +157,22 @@ export async function runScheduled(event, env) {
     if (weekly) {
       const {results} = await db.prepare("SELECT * FROM entries ORDER BY id").all();
       const attachment = JSON.stringify(results.map(row=>({...row,details:JSON.parse(row.details)})));
-      await mail(await accessToken(env),"Knock Knock weekly database export "+day,results.length+" saved submissions attached.",attachment);
+      const send = await teamMailer(env);
+      await send("Knock Knock weekly database export "+day,results.length+" saved submissions attached.",attachment);
       await db.prepare("UPDATE delivery SET state='done' WHERE key=?").bind(key).run();
     } else {
       const {results} = await db.prepare("SELECT * FROM entries WHERE NOT EXISTS (SELECT 1 FROM delivery WHERE key='entry-' || entries.id AND state='done') ORDER BY id LIMIT 10").all();
       if (!results.length) return;
-      const token = await accessToken(env);
+      const send = await teamMailer(env);
       for (const row of results) {
         const data = JSON.parse(row.details);
-        const status = row.kind === "venues" ? await meeting(token,row,data) : "";
+        let status = "";
+        if (row.kind === "venues") {
+          try { status = await meeting(await accessToken(env),row,data); }
+          catch { status = "The calendar hold could not be confirmed. Please arrange the meeting with the venue."; }
+        }
         const body = Object.entries(data).map(([k,v])=>k+": "+v).join("\n");
-        await mail(token,"Knock Knock "+row.kind+" submission #"+row.id,body+"\n\n"+status);
+        await send("Knock Knock "+row.kind+" submission #"+row.id,body+"\n\n"+status);
         await db.prepare("INSERT OR REPLACE INTO delivery VALUES (?, 'done', unixepoch())").bind("entry-"+row.id).run();
       }
     }
@@ -144,9 +186,9 @@ export async function sendPromoterSaleAlerts(env) {
   const db = env.DB;
   const {results} = await db.prepare('SELECT * FROM crew_sale_alerts WHERE message_id IS NULL AND retry_at<=? ORDER BY id LIMIT 10').bind(now).all();
   if (!results.length) return;
-  let token;
-  try { token = await accessToken(env); }
-  catch { console.error(JSON.stringify({event:'promoter_sale_alert_oauth_failed'})); return; }
+  let send;
+  try { send = await teamMailer(env); }
+  catch { console.error(JSON.stringify({event:'promoter_sale_alert_mail_unavailable'})); return; }
   for (const sale of results) {
     const lease = now+600;
     const claim = await db.prepare('UPDATE crew_sale_alerts SET retry_at=? WHERE id=? AND message_id IS NULL AND retry_at<=?').bind(lease,sale.id,now).run();
@@ -157,8 +199,8 @@ export async function sendPromoterSaleAlerts(env) {
         ...(sale.event ? ['Event ID: '+sale.event] : []),
         ...(sale.milestone ? ['Create a separate one-ticket complimentary code in FIXR, then activate it on the promoter’s admin profile.'] : []),
         'https://knockknockox.com/crew/admin.html?page=promoters&email='+encodeURIComponent(sale.email)].join('\n');
-      const receipt=await mail(token,subject,body,null);
-      if (!receipt?.id) throw new Error('Missing Gmail receipt');
+      const receipt=await send(subject,body);
+      if (!receipt?.id) throw new Error('Missing email receipt');
       await db.prepare('UPDATE crew_sale_alerts SET message_id=?,retry_at=0 WHERE id=? AND retry_at=?').bind(receipt.id,sale.id,lease).run();
     } catch { console.error(JSON.stringify({event:'promoter_sale_alert_retry',alert:sale.id})); }
   }
@@ -171,12 +213,9 @@ export async function sendSupportNotifications(env) {
     LEFT JOIN crew_help_delivery d ON d.id=h.id
     WHERE d.gmail_id IS NULL AND COALESCE(d.retry_at,0)<=? ORDER BY h.created LIMIT 10`).bind(now).all();
   if (!results.length) return;
-  let token;
-  try {
-    token = await accessToken(env);
-    if (!token) throw new Error('Missing token');
-  } catch {
-    console.error(JSON.stringify({event:'support_email_oauth_failed'}));
+  let send;
+  try { send = await teamMailer(env); } catch {
+    console.error(JSON.stringify({event:'support_mail_unavailable'}));
     return;
   }
   for (const item of results) {
@@ -188,8 +227,8 @@ export async function sendSupportNotifications(env) {
       const text=['Promoter: '+item.email,'Category: '+item.topic,'Submitted: '+item.created,'Reference: '+item.id,
         '', 'Read and manage the message on the staff support board.',
         'https://knockknockox.com/crew/boards/?board=promoter-support'].join('\n');
-      const receipt=await mail(token,'Knock Knock promoter support',text,null);
-      if (!receipt?.id) throw new Error('Missing Gmail receipt');
+      const receipt=await send('Knock Knock promoter support',text);
+      if (!receipt?.id) throw new Error('Missing email receipt');
       await db.prepare('UPDATE crew_help_delivery SET gmail_id=?,retry_at=0 WHERE id=? AND retry_at=?').bind(receipt.id,item.id,lease).run();
     } catch { console.error(JSON.stringify({event:'support_email_pending_retry',reference:item.id})); }
   }

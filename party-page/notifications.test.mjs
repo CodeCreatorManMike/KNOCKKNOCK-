@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {localD1} from './local-d1.mjs';
-import {sendSupportNotifications} from './notifications.mjs';
+import {sendSupportNotifications, sendCrewInvite, sendCrewPasswordEmail, promoterEmailEnabled} from './notifications.mjs';
 
 test('support email retries failed sends and records a single receipt', async t => {
   const sqlite = new DatabaseSync(':memory:');
@@ -11,21 +11,18 @@ test('support email retries failed sends and records a single receipt', async t 
     sqlite.exec(readFileSync(new URL(file,import.meta.url),'utf8'));
   sqlite.prepare('INSERT INTO crew_help(id,email,topic,message,created) VALUES (?,?,?,?,?)')
     .run('support-id','rep@example.invalid','Ticket sales','Private support message','2026-12-19');
-  const env = {DB:localD1(sqlite)};
   const receipt = () => sqlite.prepare('SELECT gmail_id FROM crew_help_delivery').get()?.gmail_id;
   let sends = 0;
-  t.mock.method(globalThis,'fetch',async (url, options) => {
-    if (url === 'https://oauth2.googleapis.com/token') return Response.json({access_token:'test-token'});
-    assert.equal(url,'https://www.googleapis.com/gmail/v1/users/me/messages/send');
+  t.mock.method(globalThis,'fetch',async () => assert.fail('Team email must never request a Gmail token'));
+  const env = {DB:localD1(sqlite),TEAM_EMAIL:{async send(message) {
     sends++;
-    const mime = Buffer.from(JSON.parse(options.body).raw,'base64url').toString();
-    assert.match(mime,/To: knockknockox@gmail.com/);
-    const encoded = mime.split('\r\n\r\n').at(-1).split('\r\n--')[0];
-    const body = Buffer.from(encoded,'base64').toString();
-    assert.match(body,/board=promoter-support/);
-    assert.doesNotMatch(body,/Private support message/);
-    return sends === 1 ? new Response(null,{status:503}) : Response.json({id:'gmail-receipt'});
-  });
+    assert.equal(message.to,'knockknockox@gmail.com');
+    assert.equal(message.from.email,'notifications@notify.knockknockox.com');
+    assert.match(message.text,/board=promoter-support/);
+    assert.doesNotMatch(message.text,/Private support message/);
+    if (sends===1) throw new Error('Temporary mail error');
+    return {messageId:'cloudflare-receipt'};
+  }}};
   await Promise.all([sendSupportNotifications(env),sendSupportNotifications(env)]);
   assert.equal(receipt(),null);
   assert.equal(sends,1);
@@ -34,6 +31,30 @@ test('support email retries failed sends and records a single receipt', async t 
   sqlite.exec('UPDATE crew_help_delivery SET retry_at=0');
   await sendSupportNotifications(env);
   await sendSupportNotifications(env);
-  assert.equal(receipt(),'gmail-receipt');
+  assert.equal(receipt(),'cloudflare-receipt');
   assert.equal(sends,2);
+});
+
+
+test('promoter mail uses the authenticated Resend sender without Gmail', async t => {
+  const env = {TEAM_EMAIL:{},RESEND_API_KEY:'provider-test-key'};
+  const sent = [];
+  assert.equal(promoterEmailEnabled({TEAM_EMAIL:{}}),false);
+  assert.equal(promoterEmailEnabled(env),true);
+  t.mock.method(globalThis,'fetch',async (url,options) => {
+    assert.equal(url,'https://api.resend.com/emails');
+    assert.equal(options.headers.Authorization,'Bearer provider-test-key');
+    sent.push(JSON.parse(options.body));
+    return Response.json({id:'resend-receipt'});
+  });
+  const email='rep@example.invalid';
+  const reset='https://knockknockox.com/crew/#reset=test';
+  assert.equal(await sendCrewPasswordEmail(env,email,reset),'resend-receipt');
+  await sendCrewPasswordEmail(env,email);
+  await sendCrewInvite(env,email,'https://knockknockox.com/crew/#invite=test');
+  assert.deepEqual(sent.map(message=>message.to),[[email],[email],[email]]);
+  assert.ok(sent.every(message=>message.from.endsWith('@accounts.knockknockox.com>')));
+  assert.ok(sent[0].text.includes(reset));
+  assert.match(sent[1].subject,/password changed/);
+  assert.match(sent[2].html,/Activate my dashboard/);
 });

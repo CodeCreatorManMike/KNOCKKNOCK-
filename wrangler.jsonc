@@ -64,6 +64,11 @@
     "html_handling": "none",
     "run_worker_first": ["/", "/crew", "/crew/", "/crew/finance", "/crew/finance/", "/crew/boards", "/crew/boards/", "/api/*"]
   },
+  "send_email": [{
+    "name": "TEAM_EMAIL",
+    "destination_address": "knockknockox@gmail.com",
+    "allowed_sender_addresses": ["notifications@notify.knockknockox.com"]
+  }],
   "hyperdrive": [{"binding": "BOARD_DATABASE", "id": "1d2e11d0f14342539c0751c35d096fa9"}],
   "d1_databases": [
     { "binding": "DB", "database_id":"ff9a5b04-323b-4ac6-82f2-253cb0b847b9", "database_name": "knockknock-test-forms" }
