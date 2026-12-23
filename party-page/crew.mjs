@@ -147,7 +147,7 @@ async function startPasswordReset(env,email) {
 }
 function passwordMailTask(ctx,task) {
   const delivery=task.catch(error=>{
-    const code=/^Google (?:authorisation failed|API request failed): (invalid_grant|invalid_client|unauthorized_client|[0-9]{3})$/.exec(error.message)?.[1];
+    const code=/^(?:Google (?:authorisation failed|API request failed):|Promoter email provider returned) (invalid_grant|invalid_client|unauthorized_client|[0-9]{3})$/.exec(error.message)?.[1];
     console.error(JSON.stringify({event:'crew_password_email_failed',code:code || 'unconfirmed'}));
   });
   return ctx ? ctx.waitUntil(delivery) : delivery;
@@ -263,7 +263,7 @@ export async function handleCrew(request,env,ctx) {
       const email=normalEmail(data.email);
       requireValue(emailOK(email) && /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email),400,'Enter one valid email address.');
       requireValue(!await db.prepare('SELECT 1 FROM crew_users WHERE email=?').bind(email).first(),409,'This promoter already has an account.');
-      requireValue(data.send!==true || promoterEmailEnabled(env),503,'Invitation email is temporarily unavailable. Use Copy invitation link to share it directly.');
+      requireValue(data.send!==true || promoterEmailEnabled(env),503,'Invitation email is temporarily unavailable. Use Create link only to share it directly.');
       const invite=Date.now()+'-'+random();
       const token=await digest(invite);
       const reserved=await db.prepare(`INSERT INTO crew_invite_delivery(email,token,state,attempted)
