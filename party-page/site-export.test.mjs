@@ -7,7 +7,7 @@ import {syncBoards} from './site-export.mjs';
 
 test('exports every form, reconciles imports and retries without sending bank details',async()=>{
   const sqlite = new DatabaseSync(':memory:');
-  for (const file of ['crew.sql','crew-operations.sql','site-export.sql'])
+  for (const file of ['crew.sql','crew-rewards.sql','crew-operations.sql','site-export.sql'])
     sqlite.exec(readFileSync(new URL(file,import.meta.url),'utf8'));
   for (const kind of ['djs','newsletter','survey','promoters','venues'])
     sqlite.prepare('INSERT INTO entries(kind,received,details) VALUES(?,?,?)').run(kind,'2026-12-18',JSON.stringify({email:'test@example.invalid',name:'Example'}));
@@ -34,7 +34,7 @@ test('exports every form, reconciles imports and retries without sending bank de
 
 test('exports promoter support messages and updates their resolved status', async () => {
   const sqlite = new DatabaseSync(':memory:');
-  for (const file of ['crew.sql','crew-operations.sql','site-export.sql'])
+  for (const file of ['crew.sql','crew-rewards.sql','crew-operations.sql','site-export.sql'])
     sqlite.exec(readFileSync(new URL(file,import.meta.url),'utf8'));
   const id = '148437f1-4eee-4887-8e3b-901c94dc56be';
   sqlite.prepare('INSERT INTO crew_help(id,email,topic,message,created) VALUES (?,?,?,?,?)')

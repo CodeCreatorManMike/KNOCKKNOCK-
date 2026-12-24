@@ -19,7 +19,7 @@ const dates=result=>result.log.rows.filter(row=>row.subscription).map(row=>row.d
 function setup(t) {
   const sqlite=new DatabaseSync(':memory:');
   t.after(()=>sqlite.close());
-  for(const file of ['crew.sql','finance.sql']) sqlite.exec(readFileSync(new URL(file,import.meta.url),'utf8'));
+  for(const file of ['crew.sql','crew-rewards.sql','crew-fixr-reps.sql','crew-ticket-perks.sql','finance.sql']) sqlite.exec(readFileSync(new URL(file,import.meta.url),'utf8'));
   const env={DB:localD1(sqlite),CREW_ACCESS_PASSWORD:password,CREW_ADMIN_TOKEN:randomUUID()};
   const call=(route,body={},{cookie,headers={}}={})=>handleCrew(new Request(origin+'/api/crew/'+route,{method:'POST',
     body:typeof body==='string'?body:JSON.stringify(body),headers:{origin,'content-type':'application/json',...(cookie && {cookie}),...headers}}),env);
@@ -36,7 +36,7 @@ test('P&L adds up at every subtotal, and refunds and discounts reduce net sales'
   const result=books({entries:Object.entries(lines).map(([line,amount])=>entry('2027-02-12',line,amount))});
   const expected={'net-sales':130000,'total-cost-of-sales':62000,'gross-profit':68000,'total-operating':19000,'before-other':49000,'total-other':3000,'net-profit':46000};
   for(const [id,amount] of Object.entries(expected)) assert.deepEqual(totals(result,id),[amount,0,0],id);
-  assert.equal(result.pnl.filter(row=>row.type==='line').length,23);
+  assert.equal(result.pnl.filter(row=>row.type==='line').length,24);
   assert.equal(result.summary.netSales,130000);
   assert.equal(result.summary.costs,84000);
   assert.equal(result.summary.netProfit,46000);
@@ -160,4 +160,16 @@ test('subscriptions and forecasts save, validate and clear; starter rows load on
   assert.equal((await send('manual',{line:'tickets',year:4,amount:'5'})).status,400);
   await send('manual',{line:'tickets',year:2,amount:''});
   assert.equal((await cell()).total,0);
+});
+
+test('live plan includes three price bands and caps incremental bonus exposure', async t=>{
+  const {eventPlan}=await import('./finance.mjs');
+  const plan=eventPlan([{price:500,quantity:75},{price:750,quantity:200},{price:1000,quantity:75}],
+    {codes:43},[{tickets:10,bonus:300},{tickets:25,bonus:700},{tickets:50,bonus:1000},{tickets:100,bonus:2000}],
+    {log:{rows:[]}});
+  assert.equal(plan.gross,262500);
+  assert.equal(plan.maximumBonus,14000);
+  assert.equal(plan.headroom,213500);
+  assert.equal(plan.paid,240);
+  assert.equal(plan.reducedHeadroom,165150);
 });

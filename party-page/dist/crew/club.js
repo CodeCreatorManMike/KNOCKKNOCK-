@@ -1,11 +1,6 @@
 import { fillCup } from './cupman.js';
 const $ = id => document.getElementById(id);
-const milestones = [
-  { count: 10, cash: 3, name: 'First round', art: '/assets/sticker-cup.webp' },
-  { count: 25, cash: 7, name: 'Flash mob', art: '/assets/sticker-camera.webp' },
-  { count: 50, cash: 10, name: 'Headliner', art: '/instagram/runner-ice-cube.jpg' },
-  { count: 100, cash: 20, name: 'Disco royalty', art: '/assets/disco-ball-360.webp' }
-];
+const tierArt = ['/assets/sticker-cup.webp','/assets/sticker-camera.webp','/instagram/runner-ice-cube.jpg','/assets/disco-ball-360.webp'];
 const pounds = pence => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: pence % 100 ? 2 : 0 }).format(pence / 100);
 const params = new URLSearchParams(location.search);
 const totalSales = data => data.events.reduce((sum, event) => sum + event.sold, 0);
@@ -122,6 +117,9 @@ function clearSession() {
   $('dashboard').hidden = true;
   $('entry').hidden = false;
   $('help-form').reset();
+  $('request-form').reset();
+  $('request-details').open=false;
+  $('request-status').textContent='';
   $('logout').hidden = true;
   $('feedback').textContent = '';
   setRegistration(false);
@@ -164,8 +162,9 @@ $('sound').onclick = async () => {
 function renderProgress(previous) {
   const sold = totalSales(account);
   const settled = account.events.reduce((sum, event) => sum + event.settled, 0);
-  const current = milestones.findLast(milestone => milestone.count <= settled);
-  const next = milestones.find(milestone => milestone.count > settled);
+  const milestones=account.tiers.map((tier,index)=>({...tier,art:tierArt[index]}));
+  const current = milestones.findLast(milestone => milestone.count <= sold);
+  const next = milestones.find(milestone => milestone.count > sold);
   if (sold !== previous) fillCup(sold, sold > (previous ?? 0));
   const reported = account.salesReported;
   $('count').textContent = reported ? sold : '—';
@@ -182,37 +181,37 @@ function renderProgress(previous) {
     $('sales-source').textContent = 'FIXR import · ' + date + ' UK time';
   }
   $('tier-name').textContent = reported ? (current?.name ?? 'New recruit') : 'Pending';
-  $('tier-settled').textContent = settled + ' settled ' + (settled === 1 ? 'ticket' : 'tickets');
-  $('next-title').textContent = next ? next.name + ' · +' + pounds(next.cash * 100) : 'Top tier reached';
-  const remaining = next ? next.count - settled : 0;
+  $('tier-settled').textContent = settled + ' verified of ' + sold + ' sold';
+  $('next-title').textContent = next ? next.name + ' · +' + pounds(next.cash) : 'Top tier reached';
+  const remaining = next ? next.count - sold : 0;
   $('next-description').textContent = next
-    ? remaining + (remaining === 1 ? ' more settled ticket' : ' more settled tickets') + ' to unlock your next bonus.'
+    ? remaining + (remaining === 1 ? ' more ticket' : ' more tickets') + ' to unlock your next bonus.'
     : 'All four bonuses unlocked.';
   if (!reported) {
     $('tier-settled').textContent = 'Waiting for confirmed sales';
     $('next-description').textContent = 'Your progress will update once the team records your FIXR totals.';
   }
   const goal = next?.count ?? milestones.at(-1).count;
-  const progress = Math.min(goal, settled);
+  const progress = Math.min(goal, sold);
   document.querySelector('.scorecard').style.setProperty('--level', (progress / goal * 100) + '%');
   const meter = document.querySelector('.meter');
   meter.parentElement.hidden = !reported;
   meter.setAttribute('aria-valuemax', goal);
   meter.setAttribute('aria-valuenow', progress);
   $('meter-goal').textContent = goal + ' tickets';
-  $('badge-count').textContent = reported ? milestones.filter(m => settled >= m.count).length + ' of ' + milestones.length + ' unlocked' : 'Awaiting sales';
+  $('badge-count').textContent = reported ? milestones.filter(m => sold >= m.count).length + ' of ' + milestones.length + ' unlocked' : 'Awaiting sales';
   let bonuses = 0;
   $('badges').replaceChildren(...milestones.map(m => {
     bonuses += m.cash;
     const tile = document.createElement('article');
-    const earned = settled >= m.count;
+    const earned = sold >= m.count;
     tile.className = 'badge' + (earned ? ' earned' : '') + (m === next ? ' next-tier' : '');
     const art = document.createElement('img'); art.alt = ''; art.src = m.art;
     const seal = document.createElement('div'); seal.className = 'seal'; seal.append(art);
     const title = document.createElement('h3'); title.textContent = m.name;
-    const target = document.createElement('span'); target.textContent = m.count + ' settled tickets';
-    const bonus = document.createElement('strong'); bonus.textContent = '+' + pounds(m.cash * 100) + ' bonus';
-    const total = document.createElement('span'); total.textContent = pounds((m.count + bonuses) * 100) + ' total earned at this tier';
+    const target = document.createElement('span'); target.textContent = m.count + ' tickets sold';
+    const bonus = document.createElement('strong'); bonus.textContent = '+' + pounds(m.cash) + ' bonus';
+    const total = document.createElement('span'); total.textContent = pounds(bonuses) + ' in bonuses so far';
     const state = document.createElement('span'); state.className = 'badge-state';
     state.textContent = !reported ? 'Pending' : m === current ? 'Current tier' : m === next ? 'Next tier' : earned ? 'Unlocked' : 'Locked';
     tile.append(seal, title, target, bonus, total, state);
@@ -290,6 +289,23 @@ function renderAccount(data) {
   $('entry').hidden = true; $('dashboard').hidden = false;
   $('logout').hidden = false;
   if (!$('help-form').elements.email.value) $('help-form').elements.email.value = data.email;
+  renderProgress(previous);
+  const pending=data.payouts.some(p=>p.status==='pending');
+  const stale=data.events.some(e=>e.id==='NIGHT_SHIFT' && (!e.reported_at || Date.now()/1000-e.reported_at>93600));
+  if(stale) $('sales-source').textContent+=' · Refresh overdue. Payment requests paused.';
+  $('bonus-balance').textContent=pounds(data.available)+' available to request';
+  $('bonus-note').textContent=pounds(data.earned)+' in lifetime bonuses · '+pounds(data.confirmed)+' verified for payment.'
+    +(pending?' Your request is awaiting review.':'');
+  $('request-details').hidden=pending || !data.available || stale;
+  if(previous!==undefined && previous!==totalSales(data)) {
+    $('request-details').open=false;
+    $('request-form').reset();
+  }
+  if($('request-details').hidden) {
+    $('request-details').open=false;
+    $('request-form').reset();
+  }
+  $('request-button').textContent='Request '+pounds(data.available)+' from Knock Knock';
   $('history').replaceChildren(...data.payouts.map(p => {
     const row = document.createElement('li'), amt = document.createElement('b'), time = document.createElement('time'), status = document.createElement('span');
     amt.textContent = pounds(p.amount);
@@ -309,7 +325,6 @@ function renderAccount(data) {
   }
   $('announcement-assets').replaceChildren(...assets.filter(isAnnouncement).map(assetCard));
   $('campaign-assets').replaceChildren(...assets.filter(asset => !isAnnouncement(asset)).map(assetCard));
-  renderProgress(previous);
   renderTicketPerks(data);
   if (justUnlocked) {
     announceSale(true);
@@ -347,6 +362,25 @@ if (hash.has('reset')) {
   }
   refresh().catch(err => { if (err.status !== 401) $('auth-message').textContent = err.message; });
 }
+
+$('request-form').onsubmit = async event => {
+  event.preventDefault();
+  const form=event.currentTarget, button=$('request-button');
+  button.disabled=true;
+  try {
+    const result=await api('payout',{...Object.fromEntries(new FormData(form)),amount:account.available});
+    $('request-status').textContent='Request received for '+pounds(result.amount)+'. Reference '+result.id;
+    $('request-details').open=false;
+    $('request-details').hidden=true;
+    await refresh().catch(()=>{});
+  } catch(err) {
+    $('request-status').textContent=err.status===503?'Check payment history before retrying. The request may have been saved.':err.message;
+    await refresh().catch(()=>{});
+  } finally {
+    form.reset();
+    button.disabled=false;
+  }
+};
 
 $('help-form').onsubmit = async e => {
   e.preventDefault();

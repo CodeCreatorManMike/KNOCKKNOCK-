@@ -233,3 +233,38 @@ export async function sendSupportNotifications(env) {
     } catch { console.error(JSON.stringify({event:'support_email_pending_retry',reference:item.id})); }
   }
 }
+
+// A provider receipt means accepted for delivery. Retry a failed send without
+// repeating the financial operation or copying plaintext bank data to the queue.
+export async function sendCrewMail(env) {
+  const db=env.DB;
+  const {results}=await db.prepare(`SELECT m.*,p.bank FROM crew_mail m
+    LEFT JOIN crew_payouts p ON p.id=m.payout
+    WHERE receipt IS NULL AND retry_at<=unixepoch() ORDER BY retry_at,id LIMIT 5`).all();
+  if (!results.length) return;
+  const send=await teamMailer(env);
+  for (const item of results) {
+    const claim=await db.prepare(`UPDATE crew_mail SET attempts=attempts+1,retry_at=unixepoch()+600
+      WHERE id=? AND receipt IS NULL AND retry_at<=unixepoch()`).bind(item.id).run();
+    if(!claim.meta.changes) continue;
+    try {
+      const attachment=item.bank ? JSON.stringify({reference:item.payout,encryptedBankDetails:item.bank}) : undefined;
+      const body=item.payout && !item.bank ? 'This request has closed. Check the history before taking any action. '+item.payout : item.body;
+      const receipt=await send(item.subject,body,attachment).catch(async error=>{
+        if(!env.RESEND_API_KEY) throw error;
+        const response=await fetch('https://api.resend.com/emails',{
+          method:'POST',signal:AbortSignal.timeout(10000),
+          headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':item.id},
+          body:JSON.stringify({from:PROMOTER_SENDER,to:[TEAM],subject:item.subject,text:body,
+            ...(attachment && {attachments:[{filename:'knock-knock-entries.json',content:base64(attachment)}]})})
+        });
+        if(!response.ok) throw Error('Backup delivery failed');
+        return response.json();
+      });
+      if(!receipt?.id) throw Error('No mail receipt');
+      await db.prepare('UPDATE crew_mail SET receipt=?,sent_at=unixepoch() WHERE id=?').bind(receipt.id,item.id).run();
+    } catch {
+      console.error(JSON.stringify({event:'crew_mail_retry',id:item.id}));
+    }
+  }
+}

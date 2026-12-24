@@ -2,18 +2,34 @@ import {browserReport} from './fixr-browser.mjs';
 import {saveFixrReport} from './crew.mjs';
 import {readFixrReport} from './dist/crew/fixr-report.js';
 
-// A FIXR-authorised, all-time rep report is required. Never use browser cookies.
+// The five-minute trigger catches missed slots. Limit the hosted browser to
+// three attempts per day, with a longer pause before the last attempt.
 export async function syncFixrDaily(env, scheduledTime) {
-  if (!env.FIXR_REP_REPORT_URL && !env.FIXR_BROWSERBASE) return;
   const now = new Date(scheduledTime);
-  if (now.getUTCHours() !== 8 || now.getUTCMinutes() > 10) return;
-  const key = 'fixr-night-shift-' + now.toISOString().slice(0,10);
-  const db = env.DB;
-  const lease = await db.prepare(`INSERT INTO delivery(key,state,started) VALUES(?,'running',unixepoch())
-    ON CONFLICT(key) DO UPDATE SET state='running',started=unixepoch()
-    WHERE state='idle' OR (state='running' AND started<unixepoch()-240)`).bind(key).run();
-  if (!lease.meta.changes) return;
+  if (now.getUTCHours()<8) return;
+  const day=now.toISOString().slice(0,10);
+  const db=env.DB;
+  const seconds=Math.floor(scheduledTime/1000);
+  const lease=await db.prepare(`INSERT INTO crew_sync(day,attempts,started,state)
+    VALUES(?,1,?,'running')
+    ON CONFLICT(day) DO UPDATE SET attempts=attempts+1,started=excluded.started,state='running'
+    WHERE state!='done' AND attempts<3 AND excluded.started>=started+CASE WHEN attempts=1 THEN 300 ELSE 3600 END
+    RETURNING attempts`).bind(day,seconds).first();
+  if (!lease) {
+    if(now.getUTCMinutes() % 15!==0) return;
+    // Detect a terminated Worker even when the final attempt never caught an exception.
+    await db.batch([
+      db.prepare(`UPDATE crew_sync SET state='failed',detail='Worker timed out',finished=unixepoch()
+        WHERE day=? AND state='running' AND started<=?-300`).bind(day,seconds),
+      db.prepare(`INSERT OR IGNORE INTO crew_mail(id,subject,body)
+        SELECT 'timeout-'||day,'FIXR refresh timed out','Check Backstage for the latest report and retry status.'
+        FROM crew_sync WHERE day=? AND detail='Worker timed out' AND state='failed'`).bind(day)
+    ]);
+    return;
+  }
+  let stage='Check FIXR authentication and report totals';
   try {
+    if (!env.FIXR_REP_REPORT_URL && !env.FIXR_BROWSERBASE) throw Error('Missing connection');
     let rows,repIds;
     if (env.FIXR_BROWSERBASE) {
       const {results:known}=await db.prepare("SELECT rep_id,email FROM crew_fixr_reps WHERE event='NIGHT_SHIFT' AND rep_id NOT LIKE 'csv-%'").all();
@@ -31,17 +47,31 @@ export async function syncFixrDaily(env, scheduledTime) {
         throw Error('FIXR did not return a CSV');
       rows = readFixrReport(await response.text());
     }
+    stage='Check sales reconciliation and the database';
     const report=await saveFixrReport(db,rows,repIds);
-    await db.prepare("UPDATE delivery SET state='done' WHERE key=?").bind(key).run();
-    console.info(JSON.stringify({event:'fixr_daily_completed',...report}));
+    const summary=await db.prepare(`SELECT COUNT(*) reps,SUM(r.sold) sold,
+      SUM(u.email IS NULL) unmatched, SUM(CASE WHEN u.email IS NULL THEN r.sold ELSE 0 END) unassigned,
+      SUM(u.email IS NOT NULL AND (l.sold IS NULL OR l.sold<>r.sold)) errors
+      FROM crew_fixr_reps r LEFT JOIN crew_users u ON u.email=r.email
+      LEFT JOIN crew_links l ON l.user=r.email AND l.event=r.event WHERE r.event='NIGHT_SHIFT'`).first();
+    if(summary.errors || summary.reps!==report.count || summary.sold!==report.sold) throw Error('Reconciliation failed');
+    const balances=await db.prepare(`SELECT COUNT(*) pending,COALESCE(SUM(amount),0) total,
+        SUM(b.confirmed<b.reserved) on_hold FROM crew_payouts p JOIN crew_balance b ON b.email=p.user
+        WHERE p.status='pending' AND p.bank IS NOT NULL`).first();
+    const detail=report.count+' reps · '+report.sold+' sales · '+summary.unmatched+' unmatched profiles · '+summary.unassigned+' unassigned sales';
+    const subject=summary.unassigned ? 'FIXR refreshed — sales need matching' : 'FIXR dashboards refreshed';
+    await db.batch([
+      db.prepare("UPDATE crew_sync SET state='done',finished=unixepoch(),detail=? WHERE day=?").bind(detail,day),
+      db.prepare(`INSERT OR IGNORE INTO crew_mail(id,subject,body) VALUES(?,?,?)`).bind('success-'+day,subject,
+        day+' · Night Shift · '+detail+'\n'+balances.pending+' open requests, £'+(balances.total/100).toFixed(2)+' outstanding, '+(balances.on_hold||0)+' awaiting settlement.\nCash rewards use lifetime sales. Verify settlement before transferring funds.\nhttps://knockknockox.com/crew/admin.html?page=payouts')
+    ]);
     return report;
   } catch {
-    await db.prepare("UPDATE delivery SET state='idle' WHERE key=?").bind(key).run();
-    console.error(JSON.stringify({event:'fixr_daily_failed'}));
-    if (now.getUTCMinutes() === 10) {
-      await env.TEAM_EMAIL.send({from:'notifications@notify.knockknockox.com',to:'knockknockox@gmail.com',
-        subject:'Night Shift sales refresh failed',
-        text:'The daily FIXR report could not be applied. Check the report connection and the last import in Backstage Admin.'});
-    }
+    const detail=stage+'. '+(lease.attempts<3?'Automatic retry scheduled.':'Daily attempts exhausted. Upload a verified report in Backstage.');
+    await db.batch([
+      db.prepare("UPDATE crew_sync SET state='failed',detail=?,finished=unixepoch() WHERE day=?").bind(detail,day),
+      db.prepare(`INSERT OR IGNORE INTO crew_mail(id,subject,body) VALUES(?,?,?)`).bind('failure-'+day+'-'+lease.attempts,
+        'Night Shift sales refresh failed',day+' · Attempt '+lease.attempts+' · '+detail+'\nhttps://knockknockox.com/crew/admin.html?page=promoters')
+    ]);
   }
 }

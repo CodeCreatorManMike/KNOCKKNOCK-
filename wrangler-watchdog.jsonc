@@ -1,0 +1,28 @@
+{
+  "compatibility_date": "2026-05-01",
+  "send_email": [
+    {
+      "name": "TEAM_EMAIL",
+      "destination_address": "knockknockox@gmail.com",
+      "allowed_sender_addresses": [
+        "notifications@notify.knockknockox.com"
+      ]
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_id": "ff9a5b04-323b-4ac6-82f2-253cb0b847b9",
+      "database_name": "knockknock-test-forms"
+    }
+  ],
+  "name": "knockknock-fixr-watchdog",
+  "main": "./party-page/fixr-watchdog.mjs",
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": {
+    "crons": [
+      "30 8,10,14,18,22 * * *"
+    ]
+  }
+}

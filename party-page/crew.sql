@@ -14,17 +14,6 @@ CREATE TABLE IF NOT EXISTS crew_payouts(
   monday_id TEXT
 );
 CREATE INDEX IF NOT EXISTS crew_payout_user ON crew_payouts(user);
-DROP VIEW IF EXISTS crew_balance;
-CREATE VIEW crew_balance AS
-WITH totals AS (
-  SELECT user, SUM(settled) AS tickets FROM crew_links GROUP BY user
-), earnings AS (
-  SELECT user, 100*tickets + 300*(tickets>=10) + 700*(tickets>=25)
-    + 1000*(tickets>=50) + 2000*(tickets>=100) AS amount FROM totals
-)
-SELECT u.email,COALESCE(e.amount,0) - COALESCE(
-  (SELECT SUM(amount) FROM crew_payouts WHERE user=u.email),0) AS available
-FROM crew_users u LEFT JOIN earnings e ON u.email=e.user;
 CREATE TABLE IF NOT EXISTS crew_help (
   id TEXT PRIMARY KEY, email TEXT NOT NULL, topic TEXT NOT NULL, message TEXT NOT NULL,
   created TEXT NOT NULL, resolved INTEGER NOT NULL DEFAULT 0

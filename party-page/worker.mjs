@@ -1,4 +1,5 @@
 import { handleCrew, sendQueuedInvites } from './crew.mjs';
+import { sendCrewMail } from './notifications.mjs';
 import { syncFixrDaily } from './fixr-daily.mjs';
 import { syncBoards } from './site-export.mjs';
 import { runScheduled, sendPromoterSaleAlerts, sendSupportNotifications } from "./notifications.mjs";
@@ -51,7 +52,7 @@ const londonClock = new Intl.DateTimeFormat("sv-SE", {
 
 export default {
   async scheduled(event, env) {
-    await Promise.all([syncFixrDaily(env,event.scheduledTime), sendQueuedInvites(env), runScheduled(event, env), syncBoards(env), sendPromoterSaleAlerts(env), sendSupportNotifications(env),
+    await Promise.all([syncFixrDaily(env,event.scheduledTime).finally(()=>sendCrewMail(env)), sendQueuedInvites(env), runScheduled(event, env), syncBoards(env), sendPromoterSaleAlerts(env), sendSupportNotifications(env),
       env.DB.prepare('DELETE FROM crew_password_resets WHERE expires<=unixepoch()').run()]);
   },
   async fetch(request, env, ctx) {
@@ -60,8 +61,9 @@ export default {
     if (url.pathname === "/crew/boards/") url.pathname = "/crew/boards/index.html";
     if (url.pathname.startsWith("/api/crew/")) {
       const result = await handleCrew(request, env, ctx);
-      if (result.ok && ["/api/crew/payout", "/api/crew/admin/paid", "/api/crew/help"].includes(url.pathname)) ctx.waitUntil(syncBoards(env));
+      if (result.ok && ["/api/crew/payout", "/api/crew/admin/paid", "/api/crew/access/paid", "/api/crew/access/cancel", "/api/crew/help"].includes(url.pathname)) ctx.waitUntil(syncBoards(env));
       if (result.ok && ["/api/crew/admin/sales","/api/crew/access/sale-snapshot","/api/crew/access/fixr-report"].includes(url.pathname)) ctx.waitUntil(sendPromoterSaleAlerts(env));
+      if (result.ok && /\/(payout|paid|cancel)$/.test(url.pathname)) ctx.waitUntil(sendCrewMail(env));
       if (result.ok && url.pathname === "/api/crew/help") ctx.waitUntil(sendSupportNotifications(env));
       return result;
     }

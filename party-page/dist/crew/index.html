@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#fffbee"><title>Promoter club · Knock Knock</title>
-<link rel="icon" href="/assets/star-icon.png"><link rel="stylesheet" href="/crew/club.css?v=brand-reps-1">
-<script src="/crew/club.js?v=brand-reps-2" type="module"></script>
+<link rel="icon" href="/assets/star-icon.png"><link rel="stylesheet" href="/crew/club.css?v=bonus-1?v=brand-reps-1">
+<script src="/crew/club.js?v=bonus-1" type="module"></script>
 </head>
 <body>
 <header><div class="mast"><div class="wordmark">KNOCK KNOCK <b>✦</b></div><span class="club-label">Promoter club</span><button id="logout" class="plain" hidden>Sign out</button></div></header>
@@ -51,9 +51,9 @@
   <p id="feedback" class="message" role="status"></p>
   <section class="rewards" aria-labelledby="reward-tiers-title">
     <div class="section-head"><h2 id="reward-tiers-title">Your reward tiers</h2><span id="badge-count" class="label"></span></div>
-    <p class="reward-intro">Cash tiers use settled sales. Earn £1 per settled ticket and a one-time cash bonus at each tier.</p>
+    <p class="reward-intro">Each tier adds a one-off cash bonus from Knock Knock. Request your bonus below once you reach a milestone.</p>
     <div id="badges"></div>
-    <p class="terms">Settled sales count across your events. Refunded tickets are deducted. Tier totals include your base earnings and all bonuses earned up to that tier.</p>
+    <p class="terms">Sales carry across events. We check paid tickets and refunds before paying your bonus. Your separate £1 per paid ticket is handled by FIXR.</p>
   </section>
     <section class="giveaway" id="ticket-giveaway" aria-labelledby="giveaway-title">
       <h2 id="giveaway-title">Give away your free tickets</h2>
@@ -111,7 +111,24 @@
       </div>
     </details>
     </div><div id="campaign-assets"></div></section>
-  <section id="payment-panel" class="payments"><div class="section-head"><h2>Knock Knock payout history</h2></div><ul id="history"></ul></section>
+  <section id="payment-panel" class="payments"><div class="section-head"><h2>Knock Knock bonuses</h2></div>
+    <div class="card bonus-request">
+      <h3 id="bonus-balance"></h3>
+      <p id="bonus-note"></p>
+      <p>Request a bank transfer from Knock Knock for your extra cash bonuses only. We check your settled sales and refunds before paying. Withdraw your ticket commission in FIXR.</p>
+      <details id="request-details" hidden><summary>Request payment</summary>
+        <form id="request-form" autocomplete="off">
+          <label>Account holder<input name="name" required minlength="2" maxlength="100"></label>
+          <label>UK sort code<input name="sort" inputmode="numeric" required pattern="[0-9]{2}[- ]?[0-9]{2}[- ]?[0-9]{2}" placeholder="00-00-00"></label>
+          <label>Account number<input name="account" inputmode="numeric" required pattern="[0-9]{8}" maxlength="8"></label>
+          <label>Promoter password<input type="password" name="password" required autocomplete="current-password"></label>
+          <p>We send your bank details encrypted to the Knock Knock team for this payment.</p>
+          <button class="primary" type="submit" id="request-button">Request payment</button>
+        </form>
+      </details>
+      <p id="request-status" role="status"></p>
+    </div>
+    <h3>Payment history</h3><ul id="history"></ul></section>
 
 </section>
 <details id="support"><summary>Need a hand? <span>Contact promoter support</span></summary>

@@ -51,7 +51,7 @@ function setup(t) {
   const sqlite = new DatabaseSync(':memory:');
   t.after(() => sqlite.close());
   sqlite.exec(schema);
-  for (const file of ['crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql','crew-ticket-perks.sql','crew-password-reset.sql','crew-fixr-reps.sql']) {
+  for (const file of ['crew-rewards.sql','crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql','crew-ticket-perks.sql','crew-password-reset.sql','crew-fixr-reps.sql']) {
     sqlite.exec(readFileSync(new URL(file, import.meta.url), 'utf8'));
   }
   const env = {
@@ -87,7 +87,7 @@ function setup(t) {
     sqlite.prepare('INSERT INTO crew_links (user,event,url,sold,settled,revision) VALUES (?,?,?,?,?,?)')
       .run(user, id, 'https://fixr.co/' + id, sold, settled, 1);
   }
-  return { sqlite, call, join, event };
+  return { sqlite, call, join, event, env };
 }
 
 test('account access requires an invitation and a valid session', async (t) => {
@@ -113,21 +113,22 @@ test('dashboard ownership, milestones, and reconciled earnings', async (t) => {
   let profile = await read();
   assert.deepEqual(profile.events.map((entry) => entry.id), ['first']);
   assert.equal(profile.events[0].sold, 110);
-  assert.equal(profile.available, 0);
-  for (const [count, pence] of [[1,100],[9,900],[10,1300],[24,2700],[25,3500],[49,5900],
-    [50,7000],[99,11900],[100,14000],[110,15000]]) {
-    sqlite.prepare('UPDATE crew_links SET settled=? WHERE user=?').run(count, alice);
+  assert.equal(profile.available, 4000);
+  assert.equal(profile.confirmed, 0);
+  for (const [count, pence] of [[1,0],[9,0],[10,300],[24,300],[25,1000],[49,1000],
+    [50,2000],[99,2000],[100,4000],[110,4000]]) {
+    sqlite.prepare('UPDATE crew_links SET settled=?,sold=? WHERE user=?').run(count, count, alice);
     profile = await read();
     assert.equal(profile.available, pence, count + ' confirmed tickets');
   }
   event(alice, 'third', 10, 10);
-  assert.equal((await read()).available, 16000, 'bonuses are earned once across events');
+  assert.equal((await read()).available, 4000, 'bonuses are earned once across events');
 });
 
 test('cash-out reserves earnings once, protects bank details, and supports manual payment', async (t) => {
   const { sqlite, call, join, event } = setup(t);
   const cookie = await join(alice);
-  event(alice, 'show', 100, 50);
+  event(alice, 'show', 50, 50);
   const pay = { ...bank, password };
   assert.ok(!(await call('payout', { ...pay, password: 'incorrect-password' }, { cookie })).ok);
   const responses = await Promise.all([
@@ -138,7 +139,7 @@ test('cash-out reserves earnings once, protects bank details, and supports manua
   const rows = sqlite.prepare('SELECT * FROM crew_payouts').all();
   assert.equal(rows.length, 1);
   const [row] = rows;
-  assert.equal(row.amount, 7000);
+  assert.equal(row.amount, 2000);
   assert.equal(row.status, 'pending');
   assert.ok(row.bank);
   assert.ok(!String(row.bank).includes(bank.account));
@@ -154,8 +155,8 @@ test('cash-out reserves earnings once, protects bank details, and supports manua
   assert.ok((await call('admin/paid', { id: row.id }, { admin: true })).ok);
   assert.equal(sqlite.prepare('SELECT status FROM crew_payouts').get().status, 'paid');
   assert.equal((await (await call('me', undefined, { cookie })).json()).available, 0);
-  sqlite.prepare('UPDATE crew_links SET settled=100 WHERE user=?').run(alice);
-  assert.equal((await (await call('me', undefined, { cookie })).json()).available, 7000);
+  sqlite.prepare('UPDATE crew_links SET sold=100,settled=100 WHERE user=?').run(alice);
+  assert.equal((await (await call('me', undefined, { cookie })).json()).available, 2000);
 });
 
 test('organiser sales snapshots reconcile refunds and ignore retries and older revisions', async (t) => {
@@ -175,13 +176,13 @@ test('organiser sales snapshots reconcile refunds and ignore retries and older r
   assert.ok((await update({revision:1,sold:0,settled:0})).ok);
   assert.equal((await profile()).salesReported,true);
   assert.deepEqual(await (await update({})).json(), { updated: true });
-  assert.equal((await profile()).available, 3500);
+  assert.equal((await profile()).available, 1000);
   for (const revision of [1, 2]) {
     assert.deepEqual(await (await update({ revision, sold: 0, settled: 0 })).json(), { updated: false });
-    assert.equal((await profile()).available, 3500);
+    assert.equal((await profile()).available, 1000);
   }
   assert.deepEqual(await (await update({ revision: 3, sold: 24, settled: 24 })).json(), { updated: true });
-  assert.equal((await profile()).available, 2700);
+  assert.equal((await profile()).available, 300);
   assert.ok(!(await update({ revision: 4, settled: 27 })).ok);
   assert.ok(!(await update({ revision: 4, url: 'https://example.org' })).ok);
   assert.equal((await profile()).events[0].url, sales.url);
@@ -363,7 +364,7 @@ test('cloud report retries a failed download and imports a full report once per 
     return new Response('Event name,Rep email,Number of tickets sold\nNIGHT SHIFT (KNOCK KNOCK),'+alice+',4',
       {headers:{'Content-Type':'text/csv'}});
   });
-  await syncFixrDaily({DB:env.DB},time);
+  await syncFixrDaily({DB:env.DB},time-300000);
   await syncFixrDaily(env,time-300000);
   assert.equal(calls,0);
   await syncFixrDaily(env,time);
@@ -371,6 +372,8 @@ test('cloud report retries a failed download and imports a full report once per 
   assert.deepEqual(await syncFixrDaily(env,time+300000),{count:1,sold:4});
   await syncFixrDaily(env,time+600000);
   assert.equal(calls,2);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM crew_mail').get().n,2);
+  assert.equal(sqlite.prepare('SELECT state FROM crew_sync').get().state,'done');
   assert.equal(sqlite.prepare('SELECT sold FROM crew_links').get().sold,4);
 });
 
@@ -410,4 +413,37 @@ test('hosted FIXR browser verifies all rep IDs and the total', async t => {
   assert.equal(calls[0].browserSettings.context.id,'context');
   assert.equal(calls[0].browserSettings.recordSession,false);
   assert.equal(calls[1].status,'REQUEST_RELEASE');
+});
+
+test('payouts reserve only bonuses, hold unverified transfers and retry encrypted mail',async t=>{
+  const {sendCrewMail}=await import('./notifications.mjs');
+  const {sqlite,call,join,event,env}=setup(t);
+  const cookie=await join(alice);
+  event(alice,'show',25,0);
+  assert.equal((await call('payout',{...bank,password,amount:300},{cookie})).status,409);
+  const request=await (await call('payout',{...bank,password,amount:1000},{cookie})).json();
+  const id=request.id;
+  assert.ok(id);
+  assert.equal((await call('admin/paid',{id},{admin:true})).status,409);
+  assert.equal((await call('admin/bank',{id},{admin:true})).status,409);
+  const sent=[];
+  env.TEAM_EMAIL={send:async mail=>{
+    sent.push(mail);
+    if(sent.length===1) throw Error('offline');
+    return {messageId:'ok'};
+  }};
+  await sendCrewMail(env);
+  sqlite.exec('UPDATE crew_mail SET retry_at=0');
+  await Promise.all([sendCrewMail(env),sendCrewMail(env)]);
+  assert.equal(sent.length,2);
+  assert.match(sent[1].text,/£10.00/);
+  const attachment=Buffer.from(sent[1].attachments[0].content,'base64').toString();
+  assert.ok(!attachment.includes(bank.account));
+  assert.equal(JSON.parse(attachment).encryptedBankDetails,sqlite.prepare('SELECT bank FROM crew_payouts').get().bank);
+  sqlite.exec('UPDATE crew_links SET settled=25');
+  assert.deepEqual(await (await call('admin/bank',{id},{admin:true})).json(),bank);
+  assert.ok((await call('admin/paid',{id},{admin:true})).ok);
+  assert.ok((await call('admin/paid',{id},{admin:true})).ok);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM crew_payments').get().n,1);
+  assert.equal(sqlite.prepare('SELECT bank FROM crew_payouts').get().bank,null);
 });

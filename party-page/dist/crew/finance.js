@@ -58,6 +58,27 @@ async function refresh() {
 const say=text=>{ el('message').textContent=text; };
 const attempt=async work=>{ say(''); try { await work(); } catch(error) { say(error.message); el('message').scrollIntoView({block:'center'}); } };
 
+function renderPlan() {
+  const p=books.plan;
+  const stamp=p.reported?new Date(p.reported*1000).toLocaleString('en-GB'):'Awaiting FIXR';
+  const row=(label,value)=>node('p',{},node('strong',{textContent:label+' · '}),value);
+  const prices=p.prices.map(t=>t.quantity+' × '+plain(t.price)+' = '+plain(t.quantity*t.price)).join('   /   ');
+  el('event-plan').replaceChildren(
+    node('h2',{textContent:'Night Shift · pricing & rewards'}),
+    row('Ticket plan',prices),
+    row('Full paid capacity',p.capacity+' tickets · '+plain(p.gross)+' gross'),
+    row('Maximum cash incentives',plain(p.capacity*100)+' FIXR commission + '+plain(p.maximumBonus)+' bonuses'),
+    row('Remaining after logged event costs',money(p.headroom)+' · '+plain(p.costs)+' costs booked to Night Shift'),
+    row('If free tickets use capacity',p.starter+' reserved starters + up to '+p.extra+' extra · '+p.paid+' paid · '+money(p.reducedHeadroom)+' remaining'),
+    node('p',{className:'hint',textContent:'Scenario assumes free tickets replace the cheapest seats first and every paid ticket earns commission. Allow for unlogged fees, taxes and costs before relying on the balance.'}),
+    node('h2',{textContent:'Live promoter position'}),
+    row('FIXR · '+stamp,p.sold+' attributed sales · '+p.matched+' of '+p.reps+' reps matched · '+p.users+' registered'),
+    row('Estimated FIXR commission',plain(p.sold*100)),
+    row('Lifetime bonuses',plain(p.earned)+' earned · '+plain(p.confirmed)+' verified · '+plain(p.pending)+' requested · '+plain(p.paidOut)+' paid'),
+    row('Starter codes',p.active+' marked active of '+p.codes+' reserved in Backstage'),
+    node('p',{className:'hint',textContent:'Rep sales cover only attributed tickets. Paid bonuses flow into the cash ledger once. Record actual ticket income and other expenses separately.'}),
+    node('a',{href:'/crew/admin.html?page=payouts',textContent:'Review bonus requests ↗'}));
+}
 function renderSummary() {
   const s=books.summary, launch=el('launch'), before=!s.hasSales && books.today<=books.launch.date;
   launch.hidden=!before;
@@ -173,7 +194,7 @@ function renderLog() {
       node('div',{},node('b',{textContent:row.what}),node('p',{textContent:[line.name.replace('Less: ',''),row.event,line.spend && 'Paid by '+row.paid_by,row.notes].filter(Boolean).join(' · ')}),
         row.subscription?pill('Subscription'):null,personal?pill(row.paid_back?'Paid back':'Not paid back',row.paid_back?'':'warn'):null,row.receipt==='missing'?pill('Receipt missing','warn'):null),
       node('span',{className:'amount',textContent:income?plain(row.amount):'('+plain(row.amount)+')'}),
-      node('div',{className:'buttons'},edit,row.subscription?null:deleteButton('entry-delete',row.id,row.what)));
+      row.line==='bonuses'?pill('Paid · automatic'):node('div',{className:'buttons'},edit,row.subscription?null:deleteButton('entry-delete',row.id,row.what)));
   }):[node('li',{className:'empty',textContent:filtered?'Nothing matches these filters.':'Nothing logged yet. Use + Add to put in your first cost.'})]));
   el('more').hidden=rows.length<=shown;
 }
@@ -189,7 +210,7 @@ function renderSubs() {
       node('div',{className:'buttons'},edit,deleteButton('subscription-delete',sub.id,sub.service)));
   }):[node('li',{className:'empty',textContent:'No subscriptions yet.'})]));
 }
-function render() { renderSummary(); renderSpend(); renderMonths(); renderPnl(); renderLog(); renderSubs(); el('app').hidden=false; }
+function render() { renderPlan(); renderSummary(); renderSpend(); renderMonths(); renderPnl(); renderLog(); renderSubs(); el('app').hidden=false; }
 
 const setPayers=(form,value)=>fill(form.elements.paid_by,[...books.payers.map(name=>option(name,name)),option(OTHER,'Someone else…')],value);
 const payer=form=>form.elements.paid_by.value===OTHER?form.elements.other.value:form.elements.paid_by.value;
@@ -205,7 +226,7 @@ function openEntry(row) {
   form.reset(); form.querySelector('.message').textContent='';
   el('entry-title').textContent=row?'Edit':'Add money in or out';
   form.dataset.id=row?.id || crypto.randomUUID();
-  fill(fields.line,[option('','Choose one'),...lineGroups(books.sections)],row?.line || '');
+  fill(fields.line,[option('','Choose one'),...lineGroups(books.sections.map(s=>({...s,lines:s.lines.filter(l=>l.id!=='bonuses')})))],row?.line || '');
   setPayers(form,row?.paid_by || BUSINESS);
   el('events').replaceChildren(...books.events.map(name=>option(name,name)));
   fields.date.max=books.today; fields.date.value=row?.date || books.today;
@@ -224,7 +245,7 @@ function openSub(sub) {
   el('sub-title').textContent=sub?'Edit subscription':'Add subscription';
   el('price-hint').hidden=!sub?.paid;
   form.dataset.id=sub?.id || crypto.randomUUID();
-  fill(fields.line,lineGroups(books.sections.slice(1)),sub?.line || 'subscriptions');
+  fill(fields.line,lineGroups(books.sections.slice(1).map(s=>({...s,lines:s.lines.filter(l=>l.id!=='bonuses')}))),sub?.line || 'subscriptions');
   setPayers(form,sub?.paid_by || BUSINESS);
   if(sub) { for(const key of ['service','purpose','billing','status','starts','ends','paid_back_to']) fields[key].value=sub[key]; fields.price.value=sub.price?pounds(sub.price):''; }
   syncSub(); el('sub-dialog').showModal(); fields[sub?'price':'service'].focus();
@@ -262,3 +283,15 @@ el('logout').onclick=()=>attempt(async()=>{
 });
 addEventListener('scroll',()=>{ el('tip').hidden=true; },{passive:true});
 attempt(refresh).then(()=>{ if(!books) el('app').hidden=false; });
+
+setInterval(async()=>{
+  if(!books || document.hidden || document.querySelector('dialog[open],.cell input') || signingIn) return;
+  const version=viewNumber;
+  try {
+    const data=await post('finance/view',filter);
+    if(version===viewNumber && !document.querySelector('dialog[open],.cell input')) {
+      books=data;
+      render();
+    }
+  } catch { say('Finance refresh delayed. Retrying shortly.'); }
+},60000);

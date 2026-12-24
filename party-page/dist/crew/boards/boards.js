@@ -58,6 +58,9 @@ async function openBoard() {
     if (!board) throw new Error('This board is unavailable.');
     const rows = await fetchRows(filter, version);
     if (!rows || version !== generation) return;
+    if(id==='crew-payouts') {
+      board.groups=board.groups.map(group=>group.id==='paid'?{...group,title:'Closed · paid or cancelled'}:group);
+    }
     currentBoard = {...board, rows};
     redraw = renderBoard(el('grid'), currentBoard, editRecord, editColumn);
     el('title').textContent = board.title;

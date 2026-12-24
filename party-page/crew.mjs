@@ -115,13 +115,18 @@ async function admin(action,data,db,env) {
     return reply({updated:!!result[1].meta.changes});
   }
   requireValue(['bank','paid'].includes(action) && typeof data.id==='string',404,'Unknown payout operation.');
-  const row=await db.prepare('SELECT id,bank,status FROM crew_payouts WHERE id=?').bind(data.id).first();
+  const row=await db.prepare(`SELECT p.id,p.bank,p.status,b.confirmed>=b.reserved AS cleared
+    FROM crew_payouts p JOIN crew_balance b ON b.email=p.user WHERE p.id=?`).bind(data.id).first();
   requireValue(row,404,'Payout request not found.');
   if(action==='paid') {
-    await db.prepare("UPDATE crew_payouts SET status='paid',bank=NULL WHERE id=? AND status='pending'").bind(row.id).run();
+    const updated=await db.prepare(`UPDATE crew_payouts SET status='paid',bank=NULL
+      WHERE id=? AND status='pending' AND bank IS NOT NULL
+        AND (SELECT confirmed>=reserved FROM crew_balance WHERE email=user)`).bind(row.id).run();
+    requireValue(updated.meta.changes || row.status==='paid',409,'Check the settled balance and request status before paying.');
     return reply({status:'paid'});
   }
   requireValue(row.status==='pending' && row.bank,409,'Bank details have been cleared for this transfer.');
+  requireValue(row.cleared,409,'Verify the settled sales before viewing bank details.');
   return reply(await bankCipher(env,'decrypt',row.bank,row.id));
 }
 async function finishInvite(env,email,invite,token,origin,send) {
@@ -226,6 +231,26 @@ export async function handleCrew(request,env,ctx) {
       if (action.startsWith('ops-')) {
         const result=await operations(action.slice(4),data,db,env);
         return result || reply({error:'Unknown action.'},404);
+      }
+      if (action==='payouts') {
+        const [requests,health]=await db.batch([
+          db.prepare(`SELECT p.id,p.user,p.amount,p.created,CASE WHEN c.id IS NOT NULL THEN 'cancelled' ELSE p.status END status,
+            b.sold,b.settled,b.confirmed>=b.reserved AS cleared,m.receipt IS NOT NULL AS notified,m.attempts
+            FROM crew_payouts p JOIN crew_balance b ON b.email=p.user
+            LEFT JOIN crew_cancelled c ON c.id=p.id LEFT JOIN crew_mail m ON m.id='request-'||p.id
+            ORDER BY p.status='pending' AND c.id IS NULL DESC,p.created DESC`),
+          db.prepare('SELECT day,state,attempts,detail,finished FROM crew_sync ORDER BY day DESC LIMIT 7')
+        ]);
+        return reply({requests:requests.results,health:health.results});
+      }
+      if (['bank','paid','cancel'].includes(action)) {
+        if(action==='cancel') {
+          const result=await db.prepare(`INSERT OR IGNORE INTO crew_cancelled
+            SELECT id,unixepoch() FROM crew_payouts WHERE id=? AND status='pending' AND bank IS NOT NULL`).bind(data.id).run();
+          requireValue(result.meta.changes,409,'This request is no longer pending.');
+          return reply({status:'cancelled'});
+        }
+        return await admin(action,data,db,env);
       }
       if (action==='fixr-report') {
         return reply(await saveFixrReport(db,data.rows));
@@ -388,7 +413,7 @@ export async function handleCrew(request,env,ctx) {
       return reply({},200,{'Set-Cookie':cookie('',0)});
     }
     if(path==='me') {
-      const [events,balance,payouts]=await db.batch([
+      const [events,balance,payouts,tiers]=await db.batch([
         db.prepare(`SELECT e.id,e.name,CASE WHEN l.url NOT LIKE 'https://organiser.fixr.co/%' THEN l.url END AS url,
           l.sold,l.settled,l.revision,rep.reported_at,rep.rep_rank,rep.rep_count
           FROM crew_events e JOIN crew_links l ON e.id=l.event
@@ -398,26 +423,37 @@ export async function handleCrew(request,env,ctx) {
             FROM crew_fixr_reps
           ) rep ON rep.event=l.event AND rep.email=l.user AND rep.sold=l.sold AND e.id='NIGHT_SHIFT'
           WHERE l.user=? ORDER BY e.rowid DESC`).bind(email),
-        db.prepare('SELECT available FROM crew_balance WHERE email=?').bind(email),
-        db.prepare('SELECT amount,status,created FROM crew_payouts WHERE user=? ORDER BY created DESC').bind(email)
+        db.prepare('SELECT available,confirmed,earned FROM crew_balance WHERE email=?').bind(email),
+        db.prepare(`SELECT amount,CASE WHEN c.id IS NOT NULL THEN 'cancelled' ELSE status END status,created
+          FROM crew_payouts p LEFT JOIN crew_cancelled c ON c.id=p.id WHERE user=? ORDER BY created DESC`).bind(email),
+        db.prepare('SELECT tickets AS count, name,bonus AS cash FROM crew_milestones ORDER BY tickets')
       ]);
       const assets=await db.prepare('SELECT event,event_name,title,kind,content FROM ops_assets WHERE visible=1 ORDER BY event_name,title').all();
       const perk=await db.prepare(`SELECT starter_code, starter_active,
         CASE WHEN bonus_active=1 AND unlocked=1 THEN bonus_code END AS bonus_code, unlocked
         FROM crew_ticket_perks WHERE email=?`).bind(email).first();
       const salesReported = events.results.length > 0 && events.results.every(event => event.revision > 0);
-      return reply({email,salesReported,events:events.results,assets:assets.results,perk,available:Math.max(0,balance.results[0].available),payouts:payouts.results});
+      const {available,confirmed,earned}=balance.results[0];
+      return reply({email,salesReported,events:events.results,assets:assets.results,perk,tiers:tiers.results,
+        available:Math.max(0,available),confirmed,earned,payouts:payouts.results});
     }
     if(path==='payout') {
       await checkPassword(db,email,data.password);
       const name=typeof data.name==='string'?data.name.trim():'';
       const sort=String(data.sort || '').replace(/[ -]/g,''), account=String(data.account || '').replace(/ /g,'');
-      requireValue(name.length>=2 && name.length<=100 && /^\d{6}$/.test(sort) && /^\d{8}$/.test(account),400,'Check the UK account name, sort code and account number.');
+      requireValue(!/[\x00-\x1f\x7f]/.test(name) && name.length>=2 && name.length<=100 && /^\d{6}$/.test(sort) && /^\d{8}$/.test(account),400,'Check the UK account name, sort code and account number.');
+      requireValue(data.amount===undefined || (Number.isSafeInteger(data.amount) && data.amount>0),400,'Check the displayed bonus amount.');
       const id=crypto.randomUUID(), bank=await bankCipher(env,'encrypt',{name,sort,account},id);
       const row=await db.prepare(`INSERT INTO crew_payouts(id,user,amount,status,created,bank)
-        SELECT ?,email,available,'pending',?,? FROM crew_balance WHERE email=? AND available>0 RETURNING amount`)
-        .bind(id,new Date().toISOString(),bank,email).first();
-      requireValue(row,409,'No settled balance is available to cash out.');
+        SELECT ?,email,available,'pending',?,? FROM crew_balance WHERE email=? AND available>0
+          AND available=COALESCE(?,available)
+          AND NOT EXISTS (SELECT 1 FROM crew_payouts WHERE user=email AND status='pending' AND bank IS NOT NULL)
+          AND NOT EXISTS (SELECT 1 FROM crew_links l WHERE l.user=email AND l.event='NIGHT_SHIFT'
+            AND NOT EXISTS (SELECT 1 FROM crew_fixr_reps r WHERE r.event=l.event AND r.email=l.user
+              AND r.sold=l.sold AND r.reported_at>=unixepoch()-93600))
+          RETURNING amount`)
+        .bind(id,new Date().toISOString(),bank,email,data.amount??null).first();
+      requireValue(row,409,'Check your latest balance and pending requests. A current FIXR report is required.');
       return reply({id,amount:row.amount},201);
     }
     return reply({error:'Unknown request.'},404);

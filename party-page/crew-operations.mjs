@@ -5,18 +5,16 @@ const id=v=>str(v,100);
 const safeUrl=v=>{try {const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}};
 export async function operations(action,data,db,env) {
   if(action==='overview') {
-    const [sales,settings,overrides]=await db.batch([db.prepare('SELECT user, SUM(sold) sold FROM crew_links GROUP BY user'),db.prepare("SELECT value FROM ops_settings WHERE key='tiers'"),db.prepare('SELECT email,tier_override FROM ops_promoters')]);
-    return response({sales:sales.results,thresholds:settings.results[0]?JSON.parse(settings.results[0].value):[10,25,50],overrides:overrides.results});
-  }
-  if(action==='tiers') {
-    const t=data.thresholds;
-    if(!Array.isArray(t)||t.length!==3||!t.every(Number.isSafeInteger)||t[0]<1||t[0]>=t[1]||t[1]>=t[2]||t[2]>1000000) return response({error:'Enter three increasing positive ticket thresholds.'},400);
-    await db.prepare("INSERT INTO ops_settings VALUES('tiers',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(t)).run();return response({});
-  }
-  if(action==='tier') {
-    const email=str(data.email,254).toLowerCase(), tier=data.tier;
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!(tier===null||Number.isInteger(tier)&&tier>=1&&tier<=4)) return response({error:'Check the promoter and tier.'},400);
-    await db.prepare('INSERT INTO ops_promoters VALUES(?,?) ON CONFLICT(email) DO UPDATE SET tier_override=excluded.tier_override').bind(email,tier).run();return response({});
+    const [sales,tiers,health]=await db.batch([
+      db.prepare('SELECT email AS user,sold,settled,earned,available FROM crew_balance'),
+      db.prepare('SELECT tickets,name,bonus FROM crew_milestones ORDER BY tickets'),
+      db.prepare(`SELECT (SELECT MAX(reported_at) FROM crew_fixr_reps) reported,
+        (SELECT COUNT(*) FROM crew_mail WHERE receipt IS NULL) queued,
+        (SELECT COUNT(*) FROM crew_mail WHERE receipt IS NULL AND attempts>0) retrying,
+        (SELECT COUNT(*) FROM crew_fixr_reps r WHERE sold>0 AND NOT EXISTS
+          (SELECT 1 FROM crew_users WHERE email=r.email)) unmatched`)
+    ]);
+    return response({sales:sales.results,tiers:tiers.results,health:health.results[0]});
   }
   if(action==='assets') return response({assets:(await db.prepare('SELECT * FROM ops_assets ORDER BY event_name,title').all()).results});
   if(action==='asset-save') {

@@ -84,3 +84,10 @@ h1,h2,h3,p{margin:0}h1,.entry-form h2,.section-head h2,.score-content h2,.linkca
 .brand-downloads a{font-weight:bold}
 #rep-rank{font-weight:800;margin-top:8px}
 @media(max-width:520px){.kit-folders{grid-template-columns:1fr}.kit-folders summary{width:100%}}
+
+.bonus-request{background:#fff1bc;padding:clamp(18px,3vw,36px);margin:20px 0;overflow-wrap:anywhere}
+.bonus-request p,.bonus-request details{margin:12px 0}
+.bonus-request summary{cursor:pointer;font-weight:800;text-decoration:underline}
+#request-form{display:grid;gap:14px;max-width:460px;margin-top:16px}
+#request-form label{display:grid;gap:6px;font-weight:bold}
+#request-form input{width:100%;padding:12px;border:var(--stroke);border-radius:8px;background:#fffdf4}

@@ -8,7 +8,7 @@ const SECTIONS=[
     ['tickets','Ticket sales'],['venue-deals','Venue deals'],['merch-sales','Merch sales'],['sponsorship','Sponsorship'],
     ['refunds','Less: Refunds'],['discounts','Less: Discounts & free entry']]},
   {id:'cost-of-sales',name:'Cost of Sales',lines:[
-    ['venue-hire','Venue hire'],['performers','DJs & performers'],['production','Event production'],
+    ['bonuses','Promoter bonuses'],['venue-hire','Venue hire'],['performers','DJs & performers'],['production','Event production'],
     ['photo','Photo & video'],['staff','Staff & security'],['merch-stock','Merch stock']]},
   {id:'operating',name:'Operating Expenses',lines:[
     ['marketing','Marketing & ads'],['print','Print & posters'],['branding','Branding & design'],
@@ -201,22 +201,68 @@ function readers(data,check) {
   };
 }
 
+// Keep the planning figures separate from the cash ledger. The rep report
+// only includes attributed sales and does not identify prices or refunds.
+export function eventPlan(prices,stats,tiers,books) {
+  const capacity=sum(prices.map(p=>p.quantity));
+  const gross=sum(prices.map(p=>p.quantity*p.price));
+  const rate=Math.max(...tiers.map((tier,index)=>sum(tiers.slice(0,index+1).map(t=>t.bonus))/tier.tickets));
+  const maximumBonus=Math.floor(capacity*rate);
+  const starter=stats.codes*2;
+  const extra=Math.floor(Math.max(0,capacity-starter)/(tiers[0].tickets+1));
+  const complimentary=starter+extra;
+  let remaining=complimentary;
+  const reducedGross=sum(prices.map(p=>{
+    const used=Math.min(remaining,p.quantity);
+    remaining-=used;
+    return (p.quantity-used)*p.price;
+  }));
+  const paid=Math.max(0,capacity-complimentary);
+  const costs=sum(books.log.rows.filter(row=>row.event===LAUNCH.name && LINES.get(row.line).cost && row.line!=='bonuses').map(r=>r.amount));
+  return {prices,capacity,gross,maximumBonus,starter,extra,paid,reducedGross,costs,
+    headroom:gross-capacity*100-maximumBonus-costs,
+    reducedHeadroom:reducedGross-paid*100-Math.floor(paid*rate)-costs,
+    ...stats};
+}
+
 export async function handleFinance(action,data,db,{check,reply,today=londonToday()}) {
   const read=readers(data,check);
   if(action==='view' || action==='csv') {
     const filter=read.filter();
-    const [entries,subscriptions,manual]=(await db.batch([
-      db.prepare('SELECT * FROM finance_entries'),
+    const [entries,subscriptions,manual,prices,totals,tiers]=(await db.batch([
+      db.prepare(`SELECT id,date,what,line,amount,paid_by,paid_back,receipt,event,notes,created FROM finance_entries UNION ALL
+        SELECT p.id,substr(t.paid_at,1,10),'Promoter bonus · '||p.id,'bonuses',p.amount,
+          'Business account',0,'missing','','',t.paid_at
+        FROM crew_payments t JOIN crew_payouts p ON p.id=t.id`),
       db.prepare('SELECT * FROM finance_subscriptions ORDER BY service COLLATE NOCASE'),
       db.prepare('SELECT * FROM finance_manual'),
+      db.prepare("SELECT price,quantity FROM crew_prices WHERE event='NIGHT_SHIFT' ORDER BY price"),
+      db.prepare(`SELECT
+        (SELECT COUNT(*) FROM crew_users) users,
+        (SELECT COUNT(*) FROM crew_ticket_perks) codes,
+        (SELECT SUM(starter_active) FROM crew_ticket_perks) active,
+        (SELECT COUNT(*) FROM crew_fixr_reps WHERE event='NIGHT_SHIFT') reps,
+        (SELECT COUNT(*) FROM crew_fixr_reps r JOIN crew_users u ON u.email=r.email WHERE r.event='NIGHT_SHIFT') matched,
+        (SELECT COALESCE(SUM(sold),0) FROM crew_fixr_reps WHERE event='NIGHT_SHIFT') sold,
+        (SELECT MAX(reported_at) FROM crew_fixr_reps WHERE event='NIGHT_SHIFT') reported,
+        (SELECT COALESCE(SUM(earned),0) FROM crew_balance) earned,
+        (SELECT COALESCE(SUM(confirmed),0) FROM crew_balance) confirmed,
+        (SELECT COALESCE(SUM(amount),0) FROM crew_payouts WHERE status='pending' AND bank IS NOT NULL) pending,
+        (SELECT COALESCE(SUM(amount),0) FROM crew_payouts WHERE status='paid') paidOut`),
+      db.prepare('SELECT tickets,bonus FROM crew_milestones ORDER BY tickets'),
     ])).map(result=>result.results);
     const books=buildBooks({entries,subscriptions,manual},today,filter);
-    if(action==='view') return reply(books);
+    if(action==='view') {
+      books.plan=eventPlan(prices,totals[0],tiers,filter.year||filter.line||filter.event?
+        buildBooks({entries,subscriptions,manual},today):books);
+      return reply(books);
+    }
     return new Response(csv(books),{headers:{'Content-Type':'text/csv; charset=utf-8','Cache-Control':'private, no-store',
       'X-Content-Type-Options':'nosniff','Content-Disposition':'attachment; filename="knock-knock-finances.csv"'}});
   }
   if(action==='entry') {
     const line=read.line(), id=read.id(), date=read.date('date','Date',true);
+    check(line.id!=='bonuses',400,'Promoter bonuses are recorded automatically.');
     check(date<=today,400,'That date is in the future. Put forecasts straight into the P&L instead.');
     const amount=read.money('amount','Amount');
     check(amount>0,400,'Amount must be more than zero.');
@@ -234,6 +280,7 @@ export async function handleFinance(action,data,db,{check,reply,today=londonToda
   }
   if(action==='subscription') {
     const line=read.line(true), id=read.id(), service=read.text('service',100,'Service',true);
+    check(line.id!=='bonuses',400,'Promoter bonuses are recorded automatically.');
     const billing=read.choice('billing',Object.keys(STEP),'Choose how often it bills.');
     const status=read.choice('status',['active','trial','check','cancelled'],'Choose a status.');
     const price=read.money('price','Price',false), start=read.date('starts','First payment date'), end=read.date('ends','End date');

@@ -8,6 +8,7 @@ Apply `party-page/crew.sql` to the Worker’s D1 binding `DB` in the intended en
 
 ```sh
 wrangler d1 execute DB --remote --file party-page/crew.sql
+wrangler d1 execute DB --remote --file party-page/crew-rewards.sql
 wrangler secret put CREW_ADMIN_TOKEN
 wrangler secret put CREW_BANK_KEY
 wrangler secret put MONDAY_API_TOKEN
@@ -28,15 +29,15 @@ The following operations use JSON POST requests to `/api/crew/admin/` with the o
 
 ## Reconcile ticket sales
 
-Create a Tracking Link in the FIXR organiser dashboard for each promoter and event. Give it a stable reference. FIXR provides a CSV breakdown by channel. Count eligible paid tickets, exclude complimentary tickets and reconcile refunds. Configure this campaign to pay through Knock Knock only so promoters receive each commission once. [FIXR tracking links](https://organiser-help.fixr.co/en/articles/12183092-how-do-i-create-a-tracking-link)
+The hosted FIXR report runs from 08:00 UTC daily. A skipped run is picked up by the next five-minute trigger. Failed attempts retry after five minutes and then one hour. Check Backstage → Bonus requests for reports and pending mail. If the session is expired, renew it using setup-fixr-browser.mjs. Manual fallback is an all-time Night Shift rep CSV. Compare the total, check refunds and exclude complimentary tickets.
 
-Send the `sales` operation again with the **current totals**. Use a strictly increasing revision per promoter and event, including corrections. Replays and older revisions leave the accepted snapshot in place. `sold` drives the progress display. `settled` is the count approved for payout after refund and settlement checks. It must be no greater than `sold`. The importer accepts organiser-verified snapshots today. An automated FIXR feed needs account access and a confirmed attribution and refund mapping.
+FIXR handles the £1 commission. Sales determine the lifetime tier and amount a promoter can request. The team must verify paid, settled counts on each promoter profile before payment. At 10, 25, 50 and 100 tickets, incremental bonuses are £3, £7, £10 and £20. A request reserves the full available bonus. Cancel an unpaid request if a correction invalidates it. Never reissue a payment without checking the bank reference.
 
-Bonuses accumulate across the promoter’s account at 10 (+£3), 25 (+£7), 50 (+£10) and 100 (+£20). The base rate stays £1 per paid ticket above 100. Cash-outs reserve the whole available balance across events in one database operation. A downward correction after a request reduces future availability. Reconcile corrections affecting an outstanding transfer before sending money.
+Deploy the independent missed-run monitor using wrangler deploy --config wrangler-watchdog.jsonc. It checks the sync, email and payout board queues at 08:30, 10:30, 14:30, 18:30 and 22:30 UTC.
 
 ## Make a manual payment
 
-The first cash-out queues creation of the private monday board **KNOCK KNOCK · Promoter payouts**. Give finance staff access to that board. One designated payer checks the pending request against the bank’s transfer history using its payout reference, retrieves its bank details with the organiser operation, then makes the transfer manually. Only after bank confirmation, submit `paid` using the same reference. The portal reflects the change immediately and the next successful queue run moves the monday item into **Paid**. If the network drops after sending a transfer, verify the bank reference before retrying.
+The private staff board receives the status and amount. The team inbox receives the amount and an encrypted attachment. Access bank details only in Backstage → Bonus requests. One designated payer checks bank history, pays and marks the request paid after confirmation. This clears the bank data and adds one expense to Finances. Use the request ID to reconcile a dropped connection.
 
 ## Verify locally
 
@@ -52,7 +53,7 @@ Apply `party-page/crew-access-history.sql` and `party-page/crew-invite-delivery.
 
 Before deploying the updated admin and promoter dashboard, apply `party-page/crew-operations.sql` to the same D1 database as the crew tables. Verify the target database first; the configured database name includes `test`. Deploy the Worker and static assets together. The new admin sections use the existing access password and session.
 
-The default lifetime-sales tier thresholds are 10, 25 and 50 tickets. These are initial settings, not agreed scheme rules: change them under Promoters, or set an individual manual override. Ticket counts continue to come from the existing organiser-verified FIXR sales snapshots. The fan page shows website newsletter entries and promoter-attributed ticket counts only; FIXR buyer data and total event sales are not connected. DJ contacts are read from the configured monday.com DJ board; scheduled sets are stored in D1. Event assets use HTTPS links to already-hosted files, or pasted messages. Venue images likewise use hosted HTTPS URLs. No file-upload service is configured.
+The automatic lifetime sales thresholds are 10, 25, 50 and 100 tickets. The fan page shows website newsletter entries and promoter-attributed ticket counts only; FIXR buyer data and total event sales are not connected. DJ contacts are read from the configured monday.com DJ board; scheduled sets are stored in D1. Event assets use HTTPS links to already-hosted files, or pasted messages. Venue images likewise use hosted HTTPS URLs. No file-upload service is configured.
 
 ## Finances
 

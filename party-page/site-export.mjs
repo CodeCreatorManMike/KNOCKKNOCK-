@@ -35,7 +35,7 @@ export function submission(row) {
 }
 
 function payout(row) {
-  return {board:'crew-payouts', group:row.status, id:row.id, title:row.user, values:{
+  return {board:'crew-payouts', group:row.status==='cancelled'?'paid':row.status, id:row.id, title:row.user, values:{
     reference:row.id, amount:row.amount / 100, requested:row.created, status:row.status
   }};
 }
@@ -47,9 +47,9 @@ export async function syncBoards(env, entryId = null, options = {}) {
     LEFT JOIN board_exports x ON x.kind='submission' AND x.source=CAST(e.id AS TEXT)
     WHERE (? IS NULL OR e.id=?) AND coalesce(x.state,'')='' AND coalesce(x.retry_after,0)<=unixepoch()
     ORDER BY e.id LIMIT 20`).bind(entryId,entryId).all();
-  const payouts = entryId === null ? await db.prepare(`SELECT p.id,p.user,p.amount,p.status,p.created
-    FROM crew_payouts p LEFT JOIN board_exports x ON x.kind='payout' AND x.source=p.id
-    WHERE coalesce(x.state,'')<>p.status AND coalesce(x.retry_after,0)<=unixepoch() ORDER BY p.created LIMIT 20`).all() : {results:[]};
+  const payouts = entryId === null ? await db.prepare(`SELECT p.id,p.user,p.amount,CASE WHEN c.id IS NULL THEN p.status ELSE 'cancelled' END status,p.created
+    FROM crew_payouts p LEFT JOIN crew_cancelled c ON c.id=p.id LEFT JOIN board_exports x ON x.kind='payout' AND x.source=p.id
+    WHERE coalesce(x.state,'')<>CASE WHEN c.id IS NULL THEN p.status ELSE 'cancelled' END AND coalesce(x.retry_after,0)<=unixepoch() ORDER BY p.created LIMIT 20`).all() : {results:[]};
   const support = entryId === null ? await db.prepare(`SELECT h.id,h.email,h.topic,h.message,h.created,h.resolved
     FROM crew_help h LEFT JOIN board_exports x ON x.kind='support' AND x.source=h.id
     WHERE coalesce(x.state,'')<>CAST(h.resolved AS TEXT) AND coalesce(x.retry_after,0)<=unixepoch() ORDER BY h.created LIMIT 20`).all() : {results:[]};
