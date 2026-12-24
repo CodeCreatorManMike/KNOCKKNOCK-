@@ -167,22 +167,31 @@ function renderProgress(previous) {
   const current = milestones.findLast(milestone => milestone.count <= settled);
   const next = milestones.find(milestone => milestone.count > settled);
   fillCup(sold, previous !== undefined && sold > previous);
-  $('count').textContent = sold;
-  $('tier-name').textContent = current?.name ?? 'New recruit';
+  const reported = account.salesReported;
+  $('count').textContent = reported ? sold : '—';
+  $('sales-source').textContent = reported
+    ? 'Last recorded FIXR totals. Check your Rep Portal for recent sales.'
+    : 'Awaiting your FIXR sales report. Check your Rep Portal for current sales.';
+  $('tier-name').textContent = reported ? (current?.name ?? 'New recruit') : 'Pending';
   $('tier-settled').textContent = settled + ' settled ' + (settled === 1 ? 'ticket' : 'tickets');
   $('next-title').textContent = next ? next.name + ' · +' + pounds(next.cash * 100) : 'Top tier reached';
   const remaining = next ? next.count - settled : 0;
   $('next-description').textContent = next
     ? remaining + (remaining === 1 ? ' more settled ticket' : ' more settled tickets') + ' to unlock your next bonus.'
     : 'All four bonuses unlocked.';
+  if (!reported) {
+    $('tier-settled').textContent = 'Waiting for confirmed sales';
+    $('next-description').textContent = 'Your progress will update once the team records your FIXR totals.';
+  }
   const goal = next?.count ?? milestones.at(-1).count;
   const progress = Math.min(goal, settled);
   document.querySelector('.scorecard').style.setProperty('--level', (progress / goal * 100) + '%');
   const meter = document.querySelector('.meter');
+  meter.parentElement.hidden = !reported;
   meter.setAttribute('aria-valuemax', goal);
   meter.setAttribute('aria-valuenow', progress);
   $('meter-goal').textContent = goal + ' tickets';
-  $('badge-count').textContent = milestones.filter(m => settled >= m.count).length + ' of ' + milestones.length + ' unlocked';
+  $('badge-count').textContent = reported ? milestones.filter(m => settled >= m.count).length + ' of ' + milestones.length + ' unlocked' : 'Awaiting sales';
   let bonuses = 0;
   $('badges').replaceChildren(...milestones.map(m => {
     bonuses += m.cash;
@@ -196,7 +205,7 @@ function renderProgress(previous) {
     const bonus = document.createElement('strong'); bonus.textContent = '+' + pounds(m.cash * 100) + ' bonus';
     const total = document.createElement('span'); total.textContent = pounds((m.count + bonuses) * 100) + ' total earned at this tier';
     const state = document.createElement('span'); state.className = 'badge-state';
-    state.textContent = m === current ? 'Current tier' : m === next ? 'Next tier' : earned ? 'Unlocked' : 'Locked';
+    state.textContent = !reported ? 'Pending' : m === current ? 'Current tier' : m === next ? 'Next tier' : earned ? 'Unlocked' : 'Locked';
     tile.append(seal, title, target, bonus, total, state);
     if (m === milestones[0]) {
       const perkLink = document.createElement('a');
@@ -230,6 +239,13 @@ function renderTicketPerks(data) {
   $('bonus-ticket-status').textContent = unlocked
     ? (perk.bonus_code ? 'Your extra ticket is ready. Use this code in FIXR checkout.' : 'You’ve earned it. Your FIXR code will appear here once the team activates it.')
     : remaining ? 'Your extra ticket unlocks when the tenth sale is recorded.' : 'The team is confirming your unlock.';
+  if (!data.salesReported && !unlocked) {
+    $('bonus-ticket-label').textContent = 'Pending';
+    $('bonus-ticket-count').textContent = 'Awaiting FIXR totals';
+    $('bonus-ticket-remaining').textContent = '';
+    $('bonus-ticket-progress').value = 0;
+    $('bonus-ticket-status').textContent = 'Your third ticket unlocks at 10 recorded sales.';
+  }
   for (const [kind,code] of [['starter',perk.starter_code],['bonus',perk.bonus_code]]) {
     const codeField = $(kind + '-ticket-code');
     if (codeField.textContent !== (code || '')) {
@@ -259,7 +275,7 @@ for (const kind of ['starter', 'bonus']) {
   };
 }
 function renderAccount(data) {
-  const previous = account ? totalSales(account) : undefined;
+  const previous = account?.salesReported ? totalSales(account) : undefined;
   const justUnlocked = previous !== undefined && !account.perk?.unlocked && data.perk?.unlocked;
   account = data;
   $('entry').hidden = true; $('dashboard').hidden = false;
@@ -296,16 +312,18 @@ async function refresh() {
   const data = await api('me');
   if (version !== requestVersion) return;
   renderAccount(data);
-  if (!polling) polling = setInterval(async () => {
-    if (document.hidden || refreshing) return;
+  if (!polling) polling = setInterval(refreshSales, 30000);
+}
+async function refreshSales() {
+    if (document.hidden || refreshing || !account) return;
     refreshing = true;
     try { await refresh(); }
     catch (err) {
       if (err.status === 401) { clearSession(); $('auth-message').textContent = 'Your session expired. Sign in again.'; }
       else $('feedback').textContent = 'Sales refresh delayed. Retrying shortly.';
     } finally { refreshing = false; }
-  }, 30000);
 }
+document.addEventListener('visibilitychange', refreshSales);
 const hash = new URLSearchParams(location.hash.slice(1));
 const invite = hash.get('invite') || params.get('invite');
 if (hash.has('reset')) {

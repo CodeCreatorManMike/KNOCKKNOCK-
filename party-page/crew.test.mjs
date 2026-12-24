@@ -168,7 +168,12 @@ test('organiser sales snapshots reconcile refunds and ignore retries and older r
   const update = changes => call('admin/sales', { ...sales, ...changes }, { admin: true });
   const profile = async () => (await call('me', undefined, { cookie })).json();
 
+  assert.equal((await profile()).salesReported,false);
   assert.ok(!(await call('admin/sales', sales, { cookie })).ok);
+  assert.ok((await update({revision:0,sold:0,settled:0})).ok);
+  assert.equal((await profile()).salesReported,false);
+  assert.ok((await update({revision:1,sold:0,settled:0})).ok);
+  assert.equal((await profile()).salesReported,true);
   assert.deepEqual(await (await update({})).json(), { updated: true });
   assert.equal((await profile()).available, 3500);
   for (const revision of [1, 2]) {

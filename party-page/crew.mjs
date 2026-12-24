@@ -354,7 +354,7 @@ export async function handleCrew(request,env,ctx) {
     }
     if(path==='me') {
       const [events,balance,payouts]=await db.batch([
-        db.prepare('SELECT e.id,e.name,l.url,l.sold,l.settled FROM crew_events e JOIN crew_links l ON e.id=l.event WHERE l.user=? ORDER BY e.rowid DESC').bind(email),
+        db.prepare('SELECT e.id,e.name,l.url,l.sold,l.settled,l.revision FROM crew_events e JOIN crew_links l ON e.id=l.event WHERE l.user=? ORDER BY e.rowid DESC').bind(email),
         db.prepare('SELECT available FROM crew_balance WHERE email=?').bind(email),
         db.prepare('SELECT amount,status,created FROM crew_payouts WHERE user=? ORDER BY created DESC').bind(email)
       ]);
@@ -362,7 +362,8 @@ export async function handleCrew(request,env,ctx) {
       const perk=await db.prepare(`SELECT starter_code, starter_active,
         CASE WHEN bonus_active=1 AND unlocked=1 THEN bonus_code END AS bonus_code, unlocked
         FROM crew_ticket_perks WHERE email=?`).bind(email).first();
-      return reply({email,events:events.results,assets:assets.results,perk,available:Math.max(0,balance.results[0].available),payouts:payouts.results});
+      const salesReported = events.results.length > 0 && events.results.every(event => event.revision > 0);
+      return reply({email,salesReported,events:events.results,assets:assets.results,perk,available:Math.max(0,balance.results[0].available),payouts:payouts.results});
     }
     if(path==='payout') {
       await checkPassword(db,email,data.password);
