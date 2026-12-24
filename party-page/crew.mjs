@@ -232,6 +232,12 @@ export async function handleCrew(request,env,ctx) {
         const result=await operations(action.slice(4),data,db,env);
         return result || reply({error:'Unknown action.'},404);
       }
+      if (action==='retry-sync') {
+        await limitAttempts(db,'manual-report:'+key);
+        const run=await db.prepare("SELECT state,attempts,started FROM crew_sync WHERE day=date('now')").first();
+        requireValue(run?.state==='failed' && run.attempts<6 && Date.now()/1000-run.started>=120,409,'No failed report is ready to retry. Check the daily status.');
+        return reply({queued:true},202);
+      }
       if (action==='payouts') {
         const [requests,health]=await db.batch([
           db.prepare(`SELECT p.id,p.user,p.amount,p.created,CASE WHEN c.id IS NOT NULL THEN 'cancelled' ELSE p.status END status,

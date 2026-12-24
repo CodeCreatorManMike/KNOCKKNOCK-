@@ -77,6 +77,19 @@ async function payouts(){
     '<section class="panel"><h2>Night Shift · daily checks</h2>'+
     (health.map(r=>'<p>'+esc(r.day)+' · '+esc(r.state)+' · '+r.attempts+' attempts · '+esc(r.detail)+'</p>').join('')||'Awaiting the first scheduled run.')+
     '</section><section class="panel"><h2>Payment history</h2><p>Verify settled paid tickets and refunds on the promoter profile. Check your bank for the reference before transferring. Mark paid only after bank confirmation.</p><div id="requests" class="list"></div></section>';
+  if(health[0]?.state==='failed'){
+    const retry=document.createElement('button');
+    retry.className='secondary';
+    retry.textContent='Retry FIXR report';
+    retry.onclick=async()=>{
+      retry.disabled=true;
+      try{
+        await api('retry-sync');
+        $('message').textContent='Refresh requested. Check the status in a minute.';
+      }catch(e){$('message').textContent=e.message;retry.disabled=false;}
+    };
+    view.querySelector('.panel').append(retry);
+  }
   const list=$('requests');
   if(!requests.length) list.textContent='No requests yet.';
   for(const r of requests){

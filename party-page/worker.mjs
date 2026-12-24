@@ -61,6 +61,9 @@ export default {
     if (url.pathname === "/crew/boards/") url.pathname = "/crew/boards/index.html";
     if (url.pathname.startsWith("/api/crew/")) {
       const result = await handleCrew(request, env, ctx);
+      if(result.ok && url.pathname==='/api/crew/access/retry-sync') {
+        ctx.waitUntil(syncFixrDaily(env,Date.now(),true).finally(()=>sendCrewMail(env)));
+      }
       if (result.ok && ["/api/crew/payout", "/api/crew/admin/paid", "/api/crew/access/paid", "/api/crew/access/cancel", "/api/crew/help"].includes(url.pathname)) ctx.waitUntil(syncBoards(env));
       if (result.ok && ["/api/crew/admin/sales","/api/crew/access/sale-snapshot","/api/crew/access/fixr-report"].includes(url.pathname)) ctx.waitUntil(sendPromoterSaleAlerts(env));
       if (result.ok && /\/(payout|paid|cancel)$/.test(url.pathname)) ctx.waitUntil(sendCrewMail(env));

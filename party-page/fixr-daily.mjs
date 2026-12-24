@@ -4,19 +4,20 @@ import {readFixrReport} from './dist/crew/fixr-report.js';
 
 // The five-minute trigger catches missed slots. Limit the hosted browser to
 // three attempts per day, with a longer pause before the last attempt.
-export async function syncFixrDaily(env, scheduledTime) {
+export async function syncFixrDaily(env, scheduledTime, manual=false) {
   const now = new Date(scheduledTime);
-  if (now.getUTCHours()<8) return;
+  if (now.getUTCHours()<8 && !manual) return;
   const day=now.toISOString().slice(0,10);
   const db=env.DB;
   const seconds=Math.floor(scheduledTime/1000);
   const lease=await db.prepare(`INSERT INTO crew_sync(day,attempts,started,state)
     VALUES(?,1,?,'running')
     ON CONFLICT(day) DO UPDATE SET attempts=attempts+1,started=excluded.started,state='running'
-    WHERE state!='done' AND attempts<3 AND excluded.started>=started+CASE WHEN attempts=1 THEN 300 ELSE 3600 END
-    RETURNING attempts`).bind(day,seconds).first();
+    WHERE (state!='done' AND attempts<3 AND excluded.started>=started+CASE WHEN attempts=1 THEN 300 ELSE 3600 END)
+       OR (?=1 AND state='failed' AND attempts<6 AND excluded.started>=started+120)
+    RETURNING attempts`).bind(day,seconds,Number(manual)).first();
   if (!lease) {
-    if(now.getUTCMinutes() % 15!==0) return;
+    if(manual || now.getUTCMinutes() % 15!==0) return;
     // Detect a terminated Worker even when the final attempt never caught an exception.
     await db.batch([
       db.prepare(`UPDATE crew_sync SET state='failed',detail='Worker timed out',finished=unixepoch()
@@ -33,7 +34,11 @@ export async function syncFixrDaily(env, scheduledTime) {
     let rows,repIds,finance;
     if (env.FIXR_BROWSERBASE) {
       const {results:known}=await db.prepare("SELECT rep_id,email FROM crew_fixr_reps WHERE event='NIGHT_SHIFT' AND rep_id NOT LIKE 'csv-%'").all();
-      const report=await browserReport(JSON.parse(env.FIXR_BROWSERBASE),known);
+      stage='Browserbase configuration unavailable';
+      const config=JSON.parse(env.FIXR_BROWSERBASE);
+      if(!config.apiKey || !config.projectId || !config.contextId) throw Error('Configuration incomplete');
+      stage='Browserbase connection failed';
+      const report=await browserReport(config,known);
       rows=report.rows;
       repIds=report.repIds;
       finance=report.finance;
@@ -76,8 +81,9 @@ export async function syncFixrDaily(env, scheduledTime) {
     return report;
   } catch(error) {
     const reason=error?.message;
+    if(error?.name==='TimeoutError') stage='Browserbase API timed out';
     if(/^(FIXR sign-in is required|The FIXR report did not finish loading|Browser connection ended|Browser connection failed|FIXR totals or rep coverage disagree|Browserbase request failed \(\d+\))\.$/.test(reason)) stage=reason;
-    const detail=stage+'. '+(lease.attempts<3?'Automatic retry scheduled.':'Daily attempts exhausted. Upload a verified report in Backstage.');
+    const detail=stage.replace(/\.$/,'')+'. '+(lease.attempts<3?'Automatic retry scheduled.':'Daily attempts exhausted. Upload a verified report in Backstage.');
     await db.batch([
       db.prepare("UPDATE crew_sync SET state='failed',detail=?,finished=unixepoch() WHERE day=?").bind(detail,day),
       db.prepare(`INSERT OR IGNORE INTO crew_mail(id,subject,body) VALUES(?,?,?)`).bind('failure-'+day+'-'+lease.attempts,
