@@ -1,4 +1,5 @@
 import { handleCrew, sendQueuedInvites } from './crew.mjs';
+import { syncFixrDaily } from './fixr-daily.mjs';
 import { syncBoards } from './site-export.mjs';
 import { runScheduled, sendPromoterSaleAlerts, sendSupportNotifications } from "./notifications.mjs";
 import survey from "./dist/survey.json" with { type: "json" };
@@ -50,7 +51,7 @@ const londonClock = new Intl.DateTimeFormat("sv-SE", {
 
 export default {
   async scheduled(event, env) {
-    await Promise.all([sendQueuedInvites(env), runScheduled(event, env), syncBoards(env), sendPromoterSaleAlerts(env), sendSupportNotifications(env),
+    await Promise.all([syncFixrDaily(env,event.scheduledTime), sendQueuedInvites(env), runScheduled(event, env), syncBoards(env), sendPromoterSaleAlerts(env), sendSupportNotifications(env),
       env.DB.prepare('DELETE FROM crew_password_resets WHERE expires<=unixepoch()').run()]);
   },
   async fetch(request, env, ctx) {

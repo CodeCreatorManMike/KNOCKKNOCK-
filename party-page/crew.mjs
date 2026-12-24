@@ -26,6 +26,37 @@ async function passwordHash(password,salt) {
   const key=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits']);
   return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:encoder.encode(salt),iterations:100000},key,256));
 }
+export async function saveFixrReport(db,rows) {
+  requireValue(Array.isArray(rows) && rows.length>0 && rows.length<=200,400,'Upload a full Night Shift report.');
+  const emails=new Set();
+  for (const row of rows) {
+    requireValue(Array.isArray(row) && row.length===2 && emailOK(normalEmail(row[0]))
+      && Number.isSafeInteger(row[1]) && row[1]>=0 && row[1]<=1000000,400,'Invalid rep email or ticket count.');
+    row[0]=normalEmail(row[0]);
+    requireValue(!emails.has(row[0]),400,'Duplicate rep email in report.');
+    emails.add(row[0]);
+  }
+  const saved=await db.prepare(`WITH incoming AS (
+    SELECT json_extract(value,'$[0]') AS email,json_extract(value,'$[1]') AS sold FROM json_each(?)
+  )
+  INSERT INTO crew_fixr_reps(event,rep_id,email,sold,reported_at)
+  SELECT 'NIGHT_SHIFT','csv-'||lower(hex(randomblob(16))),email,sold,unixepoch() FROM incoming
+  WHERE NOT EXISTS (
+    SELECT 1 FROM crew_fixr_reps r WHERE r.event='NIGHT_SHIFT'
+    AND NOT EXISTS (SELECT 1 FROM incoming i WHERE i.email=r.email)
+  ) AND NOT EXISTS (
+    SELECT 1 FROM crew_links l JOIN incoming i ON i.email=l.user WHERE l.event='NIGHT_SHIFT' AND l.settled>i.sold
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM crew_links l JOIN incoming i ON i.email=l.user
+    WHERE l.event='NIGHT_SHIFT' AND l.revision>0 AND l.sold<>i.sold
+    AND NOT EXISTS (SELECT 1 FROM crew_fixr_reps r WHERE r.email=l.user AND r.event=l.event)
+  )
+  ON CONFLICT(event,email) DO UPDATE SET sold=excluded.sold,reported_at=excluded.reported_at`)
+    .bind(JSON.stringify(rows)).run();
+  requireValue(saved.meta.changes,409,'Check the full export for missing reps, conflicting sales or counts below settled sales.');
+  return {count:rows.length,sold:rows.reduce((sum,row)=>sum+row[1],0)};
+}
 async function requireAccess(request,db) {
   const session=request.headers.get('Cookie')?.split(/;\s*/).find(v=>v.startsWith(accessCookie+'='))?.slice(accessCookie.length+1);
   requireValue(session && /^[0-9a-f]{64}$/.test(session),401,'Sign in as an admin.');
@@ -196,36 +227,7 @@ export async function handleCrew(request,env,ctx) {
         return result || reply({error:'Unknown action.'},404);
       }
       if (action==='fixr-report') {
-        const rows=data.rows;
-        requireValue(Array.isArray(rows) && rows.length>0 && rows.length<=200,400,'Upload a full Night Shift report.');
-        const emails=new Set();
-        for (const row of rows) {
-          requireValue(Array.isArray(row) && row.length===2 && emailOK(normalEmail(row[0]))
-            && Number.isSafeInteger(row[1]) && row[1]>=0 && row[1]<=1000000,400,'Invalid rep email or ticket count.');
-          row[0]=normalEmail(row[0]);
-          requireValue(!emails.has(row[0]),400,'Duplicate rep email in report.');
-          emails.add(row[0]);
-        }
-        const saved=await db.prepare(`WITH incoming AS (
-          SELECT json_extract(value,'$[0]') AS email,json_extract(value,'$[1]') AS sold FROM json_each(?)
-        )
-        INSERT INTO crew_fixr_reps(event,rep_id,email,sold,reported_at)
-        SELECT 'NIGHT_SHIFT','csv-'||lower(hex(randomblob(16))),email,sold,unixepoch() FROM incoming
-        WHERE NOT EXISTS (
-          SELECT 1 FROM crew_fixr_reps r WHERE r.event='NIGHT_SHIFT'
-          AND NOT EXISTS (SELECT 1 FROM incoming i WHERE i.email=r.email)
-        ) AND NOT EXISTS (
-          SELECT 1 FROM crew_links l JOIN incoming i ON i.email=l.user WHERE l.event='NIGHT_SHIFT' AND l.settled>i.sold
-        )
-        AND NOT EXISTS (
-          SELECT 1 FROM crew_links l JOIN incoming i ON i.email=l.user
-          WHERE l.event='NIGHT_SHIFT' AND l.revision>0 AND l.sold<>i.sold
-          AND NOT EXISTS (SELECT 1 FROM crew_fixr_reps r WHERE r.email=l.user AND r.event=l.event)
-        )
-        ON CONFLICT(event,email) DO UPDATE SET sold=excluded.sold,reported_at=excluded.reported_at`)
-          .bind(JSON.stringify(rows)).run();
-        requireValue(saved.meta.changes,409,'Check the full export for missing reps, conflicting sales or counts below settled sales.');
-        return reply({count:rows.length,sold:rows.reduce((sum,row)=>sum+row[1],0)});
+        return reply(await saveFixrReport(db,data.rows));
       }
       if (action==='applications') {
         requireValue(!data.cursor || typeof data.cursor==='string',400,'Invalid page.');

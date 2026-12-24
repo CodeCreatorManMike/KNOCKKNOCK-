@@ -347,3 +347,29 @@ test('FIXR reports rank tied reps, preserve personal links and apply pending sal
   assert.equal((await report([[alice,9],[bob,1],['other@example.org',0]])).status,200);
   assert.equal((await profile(cookie)).sold,9);
 });
+
+test('cloud report retries a failed download and imports a full report once per day', async t => {
+  const {syncFixrDaily}=await import('./fixr-daily.mjs');
+  const {sqlite,join}=setup(t);
+  await join(alice);
+  sqlite.exec("CREATE TABLE delivery(key TEXT PRIMARY KEY,state TEXT,started INTEGER); INSERT INTO crew_events VALUES('NIGHT_SHIFT','Night Shift')");
+  const env={DB:localD1(sqlite),FIXR_REP_REPORT_URL:'https://reports.fixr.co/test',FIXR_REP_REPORT_TOKEN:'test'};
+  const time=Date.parse('2026-12-25T08:00:00Z');
+  let calls=0;
+  t.mock.method(globalThis,'fetch',async (url,options)=>{
+    calls++;
+    assert.equal(options.headers.Authorization,'Bearer test');
+    if(calls===1) return new Response('Sign in',{status:403});
+    return new Response('Event name,Rep email,Number of tickets sold\nNIGHT SHIFT (KNOCK KNOCK),'+alice+',4',
+      {headers:{'Content-Type':'text/csv'}});
+  });
+  await syncFixrDaily({DB:env.DB},time);
+  await syncFixrDaily(env,time-300000);
+  assert.equal(calls,0);
+  await syncFixrDaily(env,time);
+  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM crew_fixr_reps').get().n,0);
+  assert.deepEqual(await syncFixrDaily(env,time+300000),{count:1,sold:4});
+  await syncFixrDaily(env,time+600000);
+  assert.equal(calls,2);
+  assert.equal(sqlite.prepare('SELECT sold FROM crew_links').get().sold,4);
+});
