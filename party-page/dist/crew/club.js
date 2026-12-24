@@ -166,12 +166,21 @@ function renderProgress(previous) {
   const settled = account.events.reduce((sum, event) => sum + event.settled, 0);
   const current = milestones.findLast(milestone => milestone.count <= settled);
   const next = milestones.find(milestone => milestone.count > settled);
-  fillCup(sold, previous !== undefined && sold > previous);
+  if (sold !== previous) fillCup(sold, sold > (previous ?? 0));
   const reported = account.salesReported;
   $('count').textContent = reported ? sold : '—';
   $('sales-source').textContent = reported
     ? 'Last recorded FIXR totals. Check your Rep Portal for recent sales.'
     : 'Awaiting your FIXR sales report. Check your Rep Portal for current sales.';
+  const rep = account.events.find(event => event.rep_rank != null);
+  $('rep-rank').hidden = !rep;
+  if (rep) {
+    $('rep-rank').textContent = 'Night Shift · Rank ' + rep.rep_rank + ' of ' + rep.rep_count;
+    const date = new Date(rep.reported_at * 1000).toLocaleString('en-GB', {
+      day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'
+    });
+    $('sales-source').textContent = 'FIXR report · ' + date + ' UK time';
+  }
   $('tier-name').textContent = reported ? (current?.name ?? 'New recruit') : 'Pending';
   $('tier-settled').textContent = settled + ' settled ' + (settled === 1 ? 'ticket' : 'tickets');
   $('next-title').textContent = next ? next.name + ' · +' + pounds(next.cash * 100) : 'Top tier reached';
@@ -275,7 +284,7 @@ for (const kind of ['starter', 'bonus']) {
   };
 }
 function renderAccount(data) {
-  const previous = account?.salesReported ? totalSales(account) : undefined;
+  const previous = account ? totalSales(account) : undefined;
   const justUnlocked = previous !== undefined && !account.perk?.unlocked && data.perk?.unlocked;
   account = data;
   $('entry').hidden = true; $('dashboard').hidden = false;

@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#fffbee"><title>Promoter club · Knock Knock</title>
-<link rel="icon" href="/assets/star-icon.png"><link rel="stylesheet" href="/crew/club.css?v=promoter-recovery-1">
-<script src="/crew/club.js?v=sales-report-1" type="module"></script>
+<link rel="icon" href="/assets/star-icon.png"><link rel="stylesheet" href="/crew/club.css?v=brand-reps-1">
+<script src="/crew/club.js?v=brand-reps-1" type="module"></script>
 </head>
 <body>
 <header><div class="mast"><div class="wordmark">KNOCK KNOCK <b>✦</b></div><span class="club-label">Promoter club</span><button id="logout" class="plain" hidden>Sign out</button></div></header>
@@ -38,11 +38,11 @@
 
 <section id="dashboard" hidden>
 
-  <div class="title-row"><div><span class="label">Promoter dashboard</span><h1>Backstage <em>club.</em></h1></div><a class="primary giveaway-shortcut" href="#ticket-giveaway">Start here · Give away 2 tickets <span aria-hidden="true">↓</span></a>
+  <div class="title-row"><div><span class="label">Promoter dashboard</span><h1>Backstage <em>club.</em></h1></div><a class="primary giveaway-shortcut" href="#ticket-giveaway">Give away 2 tickets <span aria-hidden="true">↓</span></a>
   </div>
   <div class="spread">
     <section class="scorecard"><div class="score-content"><span class="tag">Lifetime ticket sales</span><div class="tally"><strong id="count">—</strong> <span>tickets sold</span></div>
-      <p id="sales-source" role="status"></p><h2 id="next-title"></h2><p id="next-description"></p></div>
+      <p id="sales-source" role="status"></p><p id="rep-rank" hidden></p><h2 id="next-title"></h2><p id="next-description"></p></div>
       <div class="pot-art" aria-hidden="true"><span class="burst b1">✦</span><span class="burst b2">✧</span><div class="disc"></div><canvas id="cupman" width="640" height="640"></canvas></div>
       <div class="meter-area"><div class="meter" role="progressbar" aria-label="Ticket goal" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><i></i></div><div class="range"><span>0</span><span id="meter-goal">10 tickets</span></div></div>
       <div class="score-foot"><button class="plain" id="sound" aria-pressed="false">Sound off</button></div></section>
@@ -55,9 +55,7 @@
     <div id="badges"></div>
     <p class="terms">Settled sales count across your events. Refunded tickets are deducted. Tier totals include your base earnings and all bonuses earned up to that tier.</p>
   </section>
-  <section class="payments" aria-labelledby="scheme-title"><div class="section-head"><h2 id="scheme-title">Event campaign kits</h2></div>
     <section class="giveaway" id="ticket-giveaway" aria-labelledby="giveaway-title">
-      <span class="label">Step 1</span>
       <h2 id="giveaway-title">Give away your free tickets</h2>
     <div class="ticket-perks">
       <article class="card perk-ticket perk-starter" aria-labelledby="starter-ticket-title">
@@ -94,12 +92,25 @@
       </article>
     </div>
     </section>
+  <section class="payments" aria-labelledby="scheme-title"><div class="section-head"><h2 id="scheme-title">Event campaign kits</h2></div>
+    <div class="kit-folders">
     <details class="announcement-folder"><summary><span class="folder-art" aria-hidden="true">✦</span><span>Announcements</span></summary>
       <div class="announcement-posters">
         <figure><a href="/crew/announcements/night-shift-story.webp" target="_blank" rel="noopener"><img src="/crew/announcements/night-shift-story.webp" width="941" height="1672" loading="lazy" alt="Night Shift story announcement with Knock Knock and The Baron mascots"></a><figcaption>Night Shift story · <a href="/crew/announcements/night-shift-story.webp" download>Download</a></figcaption></figure>
         <figure><a href="/crew/announcements/night-shift-feed.webp" target="_blank" rel="noopener"><img src="/crew/announcements/night-shift-feed.webp" width="1122" height="1402" loading="lazy" alt="Night Shift feed announcement with the mascots shaking hands"></a><figcaption>Night Shift feed · <a href="/crew/announcements/night-shift-feed.webp" download>Download</a></figcaption></figure>
       </div><div id="announcement-assets"></div>
-    </details><div id="campaign-assets"></div></section>
+    </details>
+    <details class="announcement-folder brand-folder">
+      <summary><span class="folder-art" aria-hidden="true">★</span><span>Brand assets</span></summary>
+      <div class="announcement-posters brand-downloads">
+        <figure><a href="/crew/brand-assets/character-logo.png" download><img src="/crew/brand-assets/character-logo.png" loading="lazy" alt="Logo with mascot"><span>Logo with mascot · Download PNG</span></a></figure>
+        <figure><a href="/crew/brand-assets/full-logo.png" download><img src="/crew/brand-assets/full-logo.png" loading="lazy" alt="Full wordmark"><span>Full wordmark · Download PNG</span></a></figure>
+        <figure><a href="/crew/brand-assets/winking-cup.png" download><img src="/crew/brand-assets/winking-cup.png" loading="lazy" alt="Winking Cup"><span>Winking Cup · Download PNG</span></a></figure>
+        <figure><a href="/crew/brand-assets/star.png" download><img src="/crew/brand-assets/star.png" loading="lazy" alt="Red star"><span>Red star · Download PNG</span></a></figure>
+        <figure><a href="/crew/brand-assets/wordmark.png" download><img src="/crew/brand-assets/wordmark.png" loading="lazy" alt="Text-only wordmark"><span>Text-only wordmark · Download PNG</span></a></figure>
+      </div>
+    </details>
+    </div><div id="campaign-assets"></div></section>
   <section id="payment-panel" class="payments"><div class="section-head"><h2>Knock Knock payout history</h2></div><ul id="history"></ul></section>
 
 </section>

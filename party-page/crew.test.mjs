@@ -51,7 +51,7 @@ function setup(t) {
   const sqlite = new DatabaseSync(':memory:');
   t.after(() => sqlite.close());
   sqlite.exec(schema);
-  for (const file of ['crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql','crew-ticket-perks.sql','crew-password-reset.sql']) {
+  for (const file of ['crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql','crew-ticket-perks.sql','crew-password-reset.sql','crew-fixr-reps.sql']) {
     sqlite.exec(readFileSync(new URL(file, import.meta.url), 'utf8'));
   }
   const env = {
@@ -314,4 +314,27 @@ test('email recovery keeps accounts private and consumes valid links only once',
   assert.equal(recovered.events[0].sold,8);
   assert.equal(sqlite.prepare('SELECT count(*) AS count FROM crew_password_resets').get().count,0);
   assert.match(messages.at(-1).mime,/Subject: Your Knock Knock promoter password changed/);
+});
+
+test('FIXR reports rank tied reps, preserve personal links and apply pending sales on registration', async t => {
+  const {call,join,sqlite}=setup(t);
+  const cookie=await join(alice);
+  sqlite.exec("INSERT INTO crew_events VALUES ('NIGHT_SHIFT','Night Shift')");
+  const personal='https://fixr.co/event/night-shift?r=alice';
+  sqlite.prepare("INSERT INTO crew_links VALUES(?,?,?,?,?,?)").run(alice,'NIGHT_SHIFT',personal,0,0,0);
+  const record=sqlite.prepare("INSERT INTO crew_fixr_reps VALUES('NIGHT_SHIFT',?,?,?,unixepoch())");
+  record.run('1',alice,4);
+  record.run('2',bob,4);
+  record.run('3','other@example.org',0);
+  const profile=async cookie=>(await (await call('me',undefined,{cookie})).json()).events[0];
+  const first=await profile(cookie);
+  assert.equal(first.url,personal);
+  assert.equal(first.rep_rank,1);
+  assert.equal(first.rep_count,3);
+  assert.equal(first.sold,4);
+  assert.equal(first.settled,0);
+  const second=await profile(await join(bob));
+  assert.equal(second.rep_rank,1);
+  assert.equal(second.sold,4);
+  assert.equal(second.url,null);
 });

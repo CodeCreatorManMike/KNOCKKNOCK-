@@ -354,7 +354,15 @@ export async function handleCrew(request,env,ctx) {
     }
     if(path==='me') {
       const [events,balance,payouts]=await db.batch([
-        db.prepare('SELECT e.id,e.name,l.url,l.sold,l.settled,l.revision FROM crew_events e JOIN crew_links l ON e.id=l.event WHERE l.user=? ORDER BY e.rowid DESC').bind(email),
+        db.prepare(`SELECT e.id,e.name,CASE WHEN l.url NOT LIKE 'https://organiser.fixr.co/%' THEN l.url END AS url,
+          l.sold,l.settled,l.revision,rep.reported_at,rep.rep_rank,rep.rep_count
+          FROM crew_events e JOIN crew_links l ON e.id=l.event
+          LEFT JOIN (
+            SELECT event,email,reported_at,RANK() OVER (PARTITION BY event ORDER BY sold DESC) AS rep_rank,
+              COUNT(*) OVER (PARTITION BY event) AS rep_count
+            FROM crew_fixr_reps
+          ) rep ON rep.event=l.event AND rep.email=l.user AND l.revision=1 AND e.id='NIGHT_SHIFT'
+          WHERE l.user=? ORDER BY e.rowid DESC`).bind(email),
         db.prepare('SELECT available FROM crew_balance WHERE email=?').bind(email),
         db.prepare('SELECT amount,status,created FROM crew_payouts WHERE user=? ORDER BY created DESC').bind(email)
       ]);
