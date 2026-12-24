@@ -2,7 +2,7 @@ import {createInterface} from 'node:readline/promises';
 import {execFileSync} from 'node:child_process';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
-import {browserbase,startSession,connect,releaseSession,browserReport,verifiedRows} from './fixr-browser.mjs';
+import {browserbase,startSession,connect,releaseSession,browserReport} from './fixr-browser.mjs';
 
 const terminal=createInterface({input:process.stdin,output:process.stdout});
 async function setup() {
@@ -30,8 +30,8 @@ async function setup() {
     await releaseSession(config,session.id).catch(()=>{});
   }
   await new Promise(resolve=>setTimeout(resolve,5000));
-  const report=await browserReport(config);
-  const rows=verifiedRows(report);
+  const report=await browserReport(config,[]);
+  const rows=report.rows;
   console.log('Verified',rows.length,'reps and',report.count,'tickets in a fresh session.');
   const answer=await terminal.question('Enable the daily production sync? Type ENABLE and press Enter: ');
   if(answer.trim()!=='ENABLE') return;

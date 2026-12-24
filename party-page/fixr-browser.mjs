@@ -1,6 +1,5 @@
-import {readFixrReport} from './dist/crew/fixr-report.js';
 const overview = 'https://organiser.fixr.co/accounts/777354212/events/803611345/reps/overview';
-const download = 'https://organiser-api.fixr.co/api/v2/reps/organiser/accounts/777354212/repped-events/performance-summary';
+const manage = overview.replace('/overview','/manage');
 
 export async function browserbase(config, path, body) {
   const res = await fetch('https://api.browserbase.com/v1/' + path, {
@@ -25,7 +24,7 @@ export async function connect(session,login=false) {
   const url = new URL(session.connectUrl);
   if (url.protocol!=='wss:' || !url.hostname.endsWith('.browserbase.com')) throw Error('Invalid browser connection.');
   const socket = new WebSocket(url);
-  let seq=0, target, paused;
+  let seq=0, target;
   const waiting=new Map();
   const close=()=>{
     for (const {reject} of waiting.values()) reject(Error('Browser connection ended.'));
@@ -35,10 +34,6 @@ export async function connect(session,login=false) {
   };
   socket.onmessage=({data})=>{
     const message=JSON.parse(data);
-    if (message.method==='Fetch.requestPaused' && message.sessionId===target) {
-      paused?.(message.params);
-      return;
-    }
     const pending=waiting.get(message.id);
     if (!pending) return;
     waiting.delete(message.id);
@@ -63,62 +58,83 @@ export async function connect(session,login=false) {
     target=(await send('Target.attachToTarget',{targetId:page.targetId,flatten:true})).sessionId;
     await send('Page.navigate',{url:overview});
     if (login) clearTimeout(timeout);
-    return {send,close,async downloadCSV(url) {
-      await send('Fetch.enable',{patterns:[{urlPattern:download+'*',requestStage:'Response'}]});
-      let deadline;
-      const response = new Promise((resolve,reject)=>{
-        deadline=setTimeout(()=>reject(Error('FIXR download timed out.')),12000);
-        paused=resolve;
-      });
-      // Follow the organiser's own download link as a navigation, including its normal authentication.
-      const navigation=send('Page.navigate',{url}).catch(()=>{});
-      const part=await response.finally(()=>clearTimeout(deadline));
-      if (part.responseStatusCode!==200 || !part.responseHeaders?.some(h=>h.name.toLowerCase()==='content-type' && h.value.includes('csv')))
-        throw Error('FIXR did not return a CSV.');
-      const body=await send('Fetch.getResponseBody',{requestId:part.requestId});
-      await send('Fetch.failRequest',{requestId:part.requestId,errorReason:'Aborted'});
-      await navigation;
-      return body.base64Encoded ? new TextDecoder().decode(Uint8Array.from(atob(body.body),c=>c.charCodeAt(0))) : body.body;
-    }};
+    return {send,close};
   } catch(error) { close(); throw error; }
 }
 
-export async function readReport(browser) {
+async function waitForPage(browser,expression) {
   const start=Date.now();
-  let report;
   while(Date.now()-start<30000) {
-    const {result}=await browser.send('Runtime.evaluate',{returnByValue:true,expression:`(() => {
-      if(location.hostname==='id.fixr.co') return {login:true};
-      if(location.href.split('?')[0]!==${JSON.stringify(overview)}) return null;
-      const text=document.body?.innerText || '';
-      const link=Array.from(document.links).find(a=>a.innerText.trim()==='Rep performance summary');
-      const match=text.match(/Ticket sales\\s+(\\d+)\\s+By reps/i);
-      if(!link || !match || !text.includes('NIGHT SHIFT (KNOCK KNOCK)') || !text.includes('All time')) return null;
-      return {count:Number(match[1]),url:link.href};
-    })()`});
+    const {result}=await browser.send('Runtime.evaluate',{returnByValue:true,expression});
     if(result.value?.login) throw Error('FIXR sign-in is required.');
-    if(result.value?.url) {report=result.value;break;}
+    if(result.value) return result.value;
     await new Promise(resolve=>setTimeout(resolve,500));
   }
-  if(!report) throw Error('The all-time Night Shift report was unavailable.');
-  const url=new URL(report.url);
-  if(url.origin+url.pathname!==download || url.searchParams.get('event')!=='803611345' || url.searchParams.get('format')!=='csv')
-    throw Error('Unexpected FIXR report link.');
-  return {text:await browser.downloadCSV(url.href),count:report.count};
+  throw Error('The FIXR report did not finish loading.');
 }
 
-export function verifiedRows({text,count}) {
-  const rows=readFixrReport(text);
-  if(rows.reduce((sum,row)=>sum+row[1],0)!==count) throw Error('FIXR totals disagree.');
-  return rows;
+export async function readReport(browser,known) {
+  const summary=await waitForPage(browser,`(() => {
+    if(location.hostname==='id.fixr.co') return {login:true};
+    if(location.href.split('?')[0]!==${JSON.stringify(overview)}) return null;
+    const text=document.body?.innerText || '';
+    const match=text.match(/Ticket sales\\s+(\\d+)\\s+By reps/i);
+    const link=Array.from(document.links).find(a=>a.innerText.trim()==='Go to reps');
+    if(!link || !match || !text.includes('NIGHT SHIFT (KNOCK KNOCK)') || !text.includes('All time')) return null;
+    return {count:Number(match[1]),url:link.href};
+  })()`);
+  if(summary.url!==manage) throw Error('Unexpected FIXR event link.');
+  await browser.send('Page.navigate',{url:manage});
+  const records=await waitForPage(browser,`(() => {
+    if(location.href.split('?')[0]!==${JSON.stringify(manage)}) return null;
+    const select=document.querySelector('select');
+    if(!select || !document.body.innerText.includes('NIGHT SHIFT (KNOCK KNOCK)')) return null;
+    if(select.value!=='200') {
+      select.value='200';
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+      return null;
+    }
+    const links=Array.from(document.links).filter(a=>/\\/reps\\/\\d+$/.test(a.pathname));
+    if(!links.length || links.length%5 || links.length/5<${known.length}) return null;
+    if(Array.from(document.querySelectorAll('button')).some(b=>b.innerText.trim()==='2')) return null;
+    const rows=[];
+    for(let i=0;i<links.length;i+=5) {
+      const group=links.slice(i,i+5);
+      if(!group.every(a=>a.href===group[0].href) || !/^\\d+$/.test(group[1].innerText.trim())) return null;
+      rows.push([group[0].pathname.split('/').pop(),Number(group[1].innerText)]);
+    }
+    return rows;
+  })()`);
+  const ids=new Set(records.map(row=>row[0]));
+  if(ids.size!==records.length || known.some(row=>!ids.has(row.rep_id)) ||
+     records.reduce((sum,row)=>sum+row[1],0)!==summary.count)
+    throw Error('FIXR totals or rep coverage disagree.');
+  const emails=new Map(known.map(row=>[row.rep_id,row.email]));
+  const rows=[];
+  for(const [id,sold] of records) {
+    let email=emails.get(id);
+    if(!email) {
+      const profile='https://organiser.fixr.co/accounts/777354212/reps/'+id;
+      await browser.send('Page.navigate',{url:profile});
+      email=await waitForPage(browser,`(() => {
+        if(location.href.split('?')[0]!==${JSON.stringify(profile)}) return null;
+        const text=document.body?.innerText || '';
+        if(!text.includes('NIGHT SHIFT (KNOCK KNOCK)')) return null;
+        return text.match(/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/m)?.[0] || null;
+      })()`);
+    }
+    rows.push([email.toLowerCase(),sold]);
+  }
+  if(new Set(rows.map(row=>row[0])).size!==rows.length) throw Error('Duplicate FIXR account.');
+  return {rows,repIds:records.map(row=>row[0]),count:summary.count};
 }
 
-export async function browserReport(config) {
+export async function browserReport(config,known) {
   const session=await startSession(config);
   let browser;
   try {
     browser=await connect(session);
-    return await readReport(browser);
+    return await readReport(browser,known);
   } finally {
     browser?.close();
     await releaseSession(config,session.id).catch(()=>{});

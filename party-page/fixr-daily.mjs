@@ -1,4 +1,4 @@
-import {browserReport,verifiedRows} from './fixr-browser.mjs';
+import {browserReport} from './fixr-browser.mjs';
 import {saveFixrReport} from './crew.mjs';
 import {readFixrReport} from './dist/crew/fixr-report.js';
 
@@ -14,9 +14,12 @@ export async function syncFixrDaily(env, scheduledTime) {
     WHERE state='idle' OR (state='running' AND started<unixepoch()-240)`).bind(key).run();
   if (!lease.meta.changes) return;
   try {
-    let rows;
+    let rows,repIds;
     if (env.FIXR_BROWSERBASE) {
-      rows=verifiedRows(await browserReport(JSON.parse(env.FIXR_BROWSERBASE)));
+      const {results:known}=await db.prepare("SELECT rep_id,email FROM crew_fixr_reps WHERE event='NIGHT_SHIFT' AND rep_id NOT LIKE 'csv-%'").all();
+      const report=await browserReport(JSON.parse(env.FIXR_BROWSERBASE),known);
+      rows=report.rows;
+      repIds=report.repIds;
     } else {
       const url = new URL(env.FIXR_REP_REPORT_URL);
       if (url.protocol !== 'https:' || !url.hostname.endsWith('.fixr.co') || url.username || url.password)
@@ -28,7 +31,7 @@ export async function syncFixrDaily(env, scheduledTime) {
         throw Error('FIXR did not return a CSV');
       rows = readFixrReport(await response.text());
     }
-    const report=await saveFixrReport(db,rows);
+    const report=await saveFixrReport(db,rows,repIds);
     await db.prepare("UPDATE delivery SET state='done' WHERE key=?").bind(key).run();
     console.info(JSON.stringify({event:'fixr_daily_completed',...report}));
     return report;

@@ -26,7 +26,7 @@ async function passwordHash(password,salt) {
   const key=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits']);
   return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:encoder.encode(salt),iterations:100000},key,256));
 }
-export async function saveFixrReport(db,rows) {
+export async function saveFixrReport(db,rows,repIds) {
   requireValue(Array.isArray(rows) && rows.length>0 && rows.length<=200,400,'Upload a full Night Shift report.');
   const emails=new Set();
   for (const row of rows) {
@@ -37,10 +37,10 @@ export async function saveFixrReport(db,rows) {
     emails.add(row[0]);
   }
   const saved=await db.prepare(`WITH incoming AS (
-    SELECT json_extract(value,'$[0]') AS email,json_extract(value,'$[1]') AS sold FROM json_each(?)
+    SELECT json_extract(value,'$[0]') AS email,json_extract(value,'$[1]') AS sold,json_extract(value,'$[2]') AS rep_id FROM json_each(?)
   )
   INSERT INTO crew_fixr_reps(event,rep_id,email,sold,reported_at)
-  SELECT 'NIGHT_SHIFT','csv-'||lower(hex(randomblob(16))),email,sold,unixepoch() FROM incoming
+  SELECT 'NIGHT_SHIFT',coalesce(rep_id,'csv-'||lower(hex(randomblob(16)))),email,sold,unixepoch() FROM incoming
   WHERE NOT EXISTS (
     SELECT 1 FROM crew_fixr_reps r WHERE r.event='NIGHT_SHIFT'
     AND NOT EXISTS (SELECT 1 FROM incoming i WHERE i.email=r.email)
@@ -52,8 +52,9 @@ export async function saveFixrReport(db,rows) {
     WHERE l.event='NIGHT_SHIFT' AND l.revision>0 AND l.sold<>i.sold
     AND NOT EXISTS (SELECT 1 FROM crew_fixr_reps r WHERE r.email=l.user AND r.event=l.event)
   )
-  ON CONFLICT(event,email) DO UPDATE SET sold=excluded.sold,reported_at=excluded.reported_at`)
-    .bind(JSON.stringify(rows)).run();
+  ON CONFLICT(event,email) DO UPDATE SET sold=excluded.sold,reported_at=excluded.reported_at,
+    rep_id=CASE WHEN crew_fixr_reps.rep_id LIKE 'csv-%' THEN excluded.rep_id ELSE crew_fixr_reps.rep_id END`)
+    .bind(JSON.stringify(repIds ? rows.map((row,i)=>[...row,repIds[i]]) : rows)).run();
   requireValue(saved.meta.changes,409,'Check the full export for missing reps, conflicting sales or counts below settled sales.');
   return {count:rows.length,sold:rows.reduce((sum,row)=>sum+row[1],0)};
 }
