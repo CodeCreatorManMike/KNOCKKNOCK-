@@ -60,7 +60,7 @@ export default {
     if (url.pathname.startsWith("/api/crew/")) {
       const result = await handleCrew(request, env, ctx);
       if (result.ok && ["/api/crew/payout", "/api/crew/admin/paid", "/api/crew/help"].includes(url.pathname)) ctx.waitUntil(syncBoards(env));
-      if (result.ok && ["/api/crew/admin/sales","/api/crew/access/sale-snapshot"].includes(url.pathname)) ctx.waitUntil(sendPromoterSaleAlerts(env));
+      if (result.ok && ["/api/crew/admin/sales","/api/crew/access/sale-snapshot","/api/crew/access/fixr-report"].includes(url.pathname)) ctx.waitUntil(sendPromoterSaleAlerts(env));
       if (result.ok && url.pathname === "/api/crew/help") ctx.waitUntil(sendSupportNotifications(env));
       return result;
     }

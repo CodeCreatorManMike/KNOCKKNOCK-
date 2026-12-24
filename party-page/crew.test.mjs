@@ -337,4 +337,13 @@ test('FIXR reports rank tied reps, preserve personal links and apply pending sal
   assert.equal(second.rep_rank,1);
   assert.equal(second.sold,4);
   assert.equal(second.url,null);
+  const admin=randomBytes(32).toString('hex');
+  sqlite.prepare('INSERT INTO crew_access_sessions VALUES(?,unixepoch()+3600)').run(createHash('sha256').update(admin).digest('hex'));
+  const report=rows=>call('access/fixr-report',{rows},{cookie:'__Host-crew-access='+admin});
+  assert.equal((await report([[alice,10]])).status,409);
+  assert.equal((await report([[alice,10],[bob,1],['other@example.org',0]])).status,200);
+  assert.equal((await profile(cookie)).sold,10);
+  assert.equal((await profile(await join('other@example.org'))).rep_rank,3);
+  assert.equal((await report([[alice,9],[bob,1],['other@example.org',0]])).status,200);
+  assert.equal((await profile(cookie)).sold,9);
 });

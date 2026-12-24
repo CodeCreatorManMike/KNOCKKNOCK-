@@ -179,7 +179,7 @@ function renderProgress(previous) {
     const date = new Date(rep.reported_at * 1000).toLocaleString('en-GB', {
       day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'
     });
-    $('sales-source').textContent = 'FIXR report · ' + date + ' UK time';
+    $('sales-source').textContent = 'FIXR import · ' + date + ' UK time';
   }
   $('tier-name').textContent = reported ? (current?.name ?? 'New recruit') : 'Pending';
   $('tier-settled').textContent = settled + ' settled ' + (settled === 1 ? 'ticket' : 'tickets');

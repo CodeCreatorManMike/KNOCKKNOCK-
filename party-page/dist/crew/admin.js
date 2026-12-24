@@ -1,3 +1,4 @@
+import {readFixrReport} from './fixr-report.js';
 const $=id=>document.getElementById(id), view=$('view');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const p=new URLSearchParams(location.search), page=p.get('page')||'promoters';
@@ -29,6 +30,34 @@ async function promoters(){
  form('tier-form',async d=>{await op('tier',{email,tier:d.tier?Number(d.tier):null});$('message').textContent='Tier saved.';await promoters();});form('assign',async d=>{const result=await api('assign',{...d,email});$('message').textContent=result.updated?'Link assigned to their dashboard.':'Link was not updated.';});return;}
  const filter=p.get('filter')||'all',activated=roster.filter(x=>x.status==='Activated').length, shown=roster.filter(x=>filter==='all'||(filter==='onboarded')===(x.status==='Activated'));
  view.innerHTML=head('PEOPLE','Promoters<span style="color:#e83c32">.</span>','Your crew, their progress and everything they need to sell.')+`<div class="grid"><a class="stat" href="?page=promoters"><span>All promoters</span><strong>${roster.length}</strong></a><a class="stat" href="?page=promoters&filter=onboarded"><span>Onboarded ↗</span><strong>${activated}</strong></a><a class="stat" href="?page=promoters&filter=pending"><span>Not onboarded ↗</span><strong>${roster.length-activated}</strong></a></div><section class="panel"><div class="toolbar"><h2>${filter==='all'?'All promoters':filter==='onboarded'?'Onboarded':'Not onboarded'}</h2><a href="?page=promoters">Show all</a></div><div class="list">${shown.map(m=>{const t=tier(m.email);return `<div class="row"><div><strong>${esc(m.email)}</strong><p class="muted">${t.sold} tickets · Tier ${t.level}${t.manual?' · manual':''}</p></div><span class="pill ${m.status==='Activated'?'good':''}">${m.status==='Activated'?'Onboarded':m.expired?'Invite expired':'Not onboarded'}</span><a href="?page=promoters&email=${encodeURIComponent(m.email)}">View profile →</a></div>`}).join('')||'<p class="muted">No promoters in this list yet.</p>'}</div></section><section class="panel"><h2>Invite a promoter</h2><p>Invitations last seven days. A new invitation replaces the previous link.</p><form id="invite" class="inline-form">${input('Email address','email','','email','required')}<button class="primary" name="send" value="yes">Email invitation</button><button class="secondary" name="send" value="no">Create link only</button></form><div id="invite-result"></div></section><section class="panel"><h2>Automatic tier thresholds</h2><p>Lifetime tickets sold. Tier 1 starts at zero; a manual assignment overrides these thresholds.</p><form id="thresholds" class="inline-form">${overview.thresholds.map((n,i)=>input('Tier '+(i+2)+' starts at','t'+i,n,'number','required min="1" max="1000000"')).join('')}<button class="secondary">Save thresholds</button></form></section><section class="panel"><h2>Promoter applications</h2><button id="applications" class="secondary">Load applications</button><div id="app-list" class="list"></div></section>`;
+ view.insertAdjacentHTML('afterbegin',`<section class="panel"><h2>Night Shift · FIXR sales</h2>
+   <p>Use the latest all-time Rep performance summary. Check the totals before updating dashboards.</p>
+   <form id="fixr-upload" class="inline-form"><label>FIXR CSV<input type="file" accept=".csv" required></label>
+   <button class="primary" disabled>Apply report</button></form><p id="fixr-preview" role="status"></p></section>`);
+ const upload=$('fixr-upload'), file=upload.querySelector('input'), apply=upload.querySelector('button');
+ let rows;
+ file.onchange=async()=>{
+   const selected=file.files[0];
+   apply.disabled=true;
+   rows=null;
+   $('fixr-preview').textContent='';
+   if (!selected) return;
+   try {
+     const parsed=readFixrReport(await selected.text());
+     if (file.files[0]!==selected) return;
+     const sold=parsed.reduce((total,row)=>total+row[1],0);
+     const matched=parsed.filter(([email])=>roster.some(m=>m.email===email && m.status==='Activated')).length;
+     $('fixr-preview').textContent=parsed.length+' reps · '+sold+' tickets · '+matched+' registered accounts. This replaces the previous report.';
+     rows=parsed;
+     apply.disabled=false;
+   } catch(error){$('fixr-preview').textContent=error.message;}
+ };
+ form('fixr-upload',async()=>{
+   if(!rows) return;
+   const saved=await api('fixr-report',{rows});
+   await promoters();
+   $('message').textContent='Updated '+saved.count+' reps with '+saved.sold+' tickets.';
+ });
  form('invite',async(d,e)=>{const r=await api('invite',{email:d.email,send:e.submitter.value==='yes'});$('invite-result').innerHTML=`<p>${esc(r.message)}</p>${input('Invitation link','link',r.link,'text','readonly')}`;});form('thresholds',async d=>{await op('tiers',{thresholds:[+d.t0,+d.t1,+d.t2]});$('message').textContent='Thresholds saved.';await promoters();});$('applications').onclick=async()=>{try{let cursor=null,items=[];do{const r=await api('applications',{cursor});items.push(...r.items);cursor=r.cursor;}while(cursor&&items.length<500);$('app-list').innerHTML=items.map(x=>`<div class="row"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a><span>${esc(x.email)}</span></div>`).join('')||'<p>No applications found.</p>';}catch(e){$('message').textContent=e.message;}};
 }
 async function assetPage(){assets=(await op('assets')).assets;const selected=assets.find(x=>x.id===p.get('id'))||{};view.innerHTML=head('CAMPAIGNS','Event assets<span style="color:#e83c32">.</span>','Build the kit for each event and choose what promoters can see.')+`<section class="panel"><h2>${selected.id?'Edit asset':'Add an asset'}</h2><p>Use an HTTPS link to a hosted story or file, or paste a message. Visible assets appear on every promoter dashboard. Start the title with Announcement: to put the asset in the Announcements folder.</p><form id="asset" class="inline-form"><input type="hidden" name="id" value="${esc(selected.id||'')}">${input('Event ID','event',selected.event,'text','required pattern="[a-zA-Z0-9_-]+"')}${input('Event name','event_name',selected.event_name,'text','required')}${input('Asset title','title',selected.title,'text','required')}<label>Type<select name="kind">${['story','message','other'].map(x=>`<option ${selected.kind===x?'selected':''}>${x}</option>`).join('')}</select></label>${textArea('HTTPS file link or message','content',selected.content)}<label><span>Visibility</span><select name="visible"><option value="0">Hidden</option><option value="1" ${selected.visible?'selected':''}>Visible to promoters</option></select></label><button class="primary">Save asset</button></form></section><section class="panel"><h2>Campaign library</h2><div class="list">${assets.map(a=>`<div class="row"><div><strong>${esc(a.event_name)} · ${esc(a.title)}</strong><p class="muted">${esc(a.kind)} · ${a.visible?'Visible':'Hidden'}</p></div><div><a href="?page=assets&id=${encodeURIComponent(a.id)}">Edit</a> <button class="plain" data-delete-asset="${esc(a.id)}">Delete</button></div></div>`).join('')||'<p>No assets added yet.</p>'}</div></section>`;form('asset',async d=>{await op('asset-save',{...d,visible:d.visible==='1'});location.href='?page=assets';});view.querySelectorAll('[data-delete-asset]').forEach(b=>b.onclick=async()=>{if(confirm('Delete this asset?')){await op('asset-delete',{id:b.dataset.deleteAsset});await assetPage();}});}
