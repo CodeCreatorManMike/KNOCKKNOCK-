@@ -73,7 +73,8 @@ function renderPlan() {
     node('p',{className:'hint',textContent:'Scenario assumes free tickets replace the cheapest seats first and every paid ticket earns commission. Allow for unlogged fees, taxes and costs before relying on the balance.'}),
     node('h2',{textContent:'Live promoter position'}),
     row('FIXR · '+stamp,p.sold+' attributed sales · '+p.matched+' of '+p.reps+' reps matched · '+p.users+' registered'),
-    row('Estimated FIXR commission',plain(p.sold*100)),
+    p.repRevenue==null?row('Estimated FIXR commission',plain(p.sold*100)):
+      row('FIXR rep revenue',plain(p.repRevenue)+' gross · '+plain(p.commission)+' commission · '+money(p.repRevenue-p.commission)+' before bonuses and costs'),
     row('Lifetime bonuses',plain(p.earned)+' earned · '+plain(p.confirmed)+' verified · '+plain(p.pending)+' requested · '+plain(p.paidOut)+' paid'),
     row('Starter codes',p.active+' marked active of '+p.codes+' reserved in Backstage'),
     node('p',{className:'hint',textContent:'Rep sales cover only attributed tickets. Paid bonuses flow into the cash ledger once. Record actual ticket income and other expenses separately.'}),

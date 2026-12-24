@@ -245,6 +245,8 @@ export async function handleFinance(action,data,db,{check,reply,today=londonToda
         (SELECT COUNT(*) FROM crew_fixr_reps r JOIN crew_users u ON u.email=r.email WHERE r.event='NIGHT_SHIFT') matched,
         (SELECT COALESCE(SUM(sold),0) FROM crew_fixr_reps WHERE event='NIGHT_SHIFT') sold,
         (SELECT MAX(reported_at) FROM crew_fixr_reps WHERE event='NIGHT_SHIFT') reported,
+        (SELECT gross FROM crew_rep_finance WHERE event='NIGHT_SHIFT' AND reported_at=(SELECT MAX(reported_at) FROM crew_fixr_reps WHERE event='NIGHT_SHIFT')) repRevenue,
+        (SELECT commission FROM crew_rep_finance WHERE event='NIGHT_SHIFT' AND reported_at=(SELECT MAX(reported_at) FROM crew_fixr_reps WHERE event='NIGHT_SHIFT')) commission,
         (SELECT COALESCE(SUM(earned),0) FROM crew_balance) earned,
         (SELECT COALESCE(SUM(confirmed),0) FROM crew_balance) confirmed,
         (SELECT COALESCE(SUM(amount),0) FROM crew_payouts WHERE status='pending' AND bank IS NOT NULL) pending,

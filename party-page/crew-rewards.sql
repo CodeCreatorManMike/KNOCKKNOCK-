@@ -70,3 +70,8 @@ WHEN NEW.status='paid' AND OLD.status='pending'
 BEGIN
   INSERT INTO crew_payments VALUES(NEW.id,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
 END;
+
+CREATE TABLE IF NOT EXISTS crew_rep_finance (
+  event TEXT PRIMARY KEY, reported_at INTEGER NOT NULL, sales INTEGER NOT NULL,
+  gross INTEGER NOT NULL CHECK(gross>=0), commission INTEGER NOT NULL CHECK(commission>=0)
+);

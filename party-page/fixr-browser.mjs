@@ -81,7 +81,9 @@ export async function readReport(browser,known) {
     const match=text.match(/Ticket sales\\s+(\\d+)\\s+By reps/i);
     const link=Array.from(document.links).find(a=>a.innerText.trim()==='Go to reps');
     if(!link || !match || !text.includes('NIGHT SHIFT (KNOCK KNOCK)') || !text.includes('All time')) return null;
-    return {count:Number(match[1]),url:link.href};
+    const money=text.match(/Revenue\\s+£([\\d,]+)\\.(\\d{2})\\s+By reps\\s+Commission earned\\s+£([\\d,]+)\\.(\\d{2})\\s+By reps/i);
+    const pence=i=>Number(money[i].replaceAll(',',''))*100+Number(money[i+1]);
+    return {count:Number(match[1]),url:link.href,finance:money && {gross:pence(1),commission:pence(3)}};
   })()`);
   if(summary.url!==manage) throw Error('Unexpected FIXR event link.');
   await browser.send('Page.navigate',{url:manage});
@@ -126,7 +128,7 @@ export async function readReport(browser,known) {
     rows.push([email.toLowerCase(),sold]);
   }
   if(new Set(rows.map(row=>row[0])).size!==rows.length) throw Error('Duplicate FIXR account.');
-  return {rows,repIds:records.map(row=>row[0]),count:summary.count};
+  return {rows,repIds:records.map(row=>row[0]),count:summary.count,finance:summary.finance};
 }
 
 export async function browserReport(config,known) {

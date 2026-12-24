@@ -30,12 +30,13 @@ export async function syncFixrDaily(env, scheduledTime) {
   let stage='Check FIXR authentication and report totals';
   try {
     if (!env.FIXR_REP_REPORT_URL && !env.FIXR_BROWSERBASE) throw Error('Missing connection');
-    let rows,repIds;
+    let rows,repIds,finance;
     if (env.FIXR_BROWSERBASE) {
       const {results:known}=await db.prepare("SELECT rep_id,email FROM crew_fixr_reps WHERE event='NIGHT_SHIFT' AND rep_id NOT LIKE 'csv-%'").all();
       const report=await browserReport(JSON.parse(env.FIXR_BROWSERBASE),known);
       rows=report.rows;
       repIds=report.repIds;
+      finance=report.finance;
     } else {
       const url = new URL(env.FIXR_REP_REPORT_URL);
       if (url.protocol !== 'https:' || !url.hostname.endsWith('.fixr.co') || url.username || url.password)
@@ -59,14 +60,23 @@ export async function syncFixrDaily(env, scheduledTime) {
         SUM(b.confirmed<b.reserved) on_hold FROM crew_payouts p JOIN crew_balance b ON b.email=p.user
         WHERE p.status='pending' AND p.bank IS NOT NULL`).first();
     const detail=report.count+' reps · '+report.sold+' sales · '+summary.unmatched+' unmatched profiles · '+summary.unassigned+' unassigned sales';
-    const subject=summary.unassigned ? 'FIXR refreshed — sales need matching' : 'FIXR dashboards refreshed';
+    const issue=env.FIXR_BROWSERBASE && (!finance || finance.commission!==report.sold*100);
+    const subject=summary.unassigned || issue ? 'FIXR refreshed — review sales or commission' : 'FIXR dashboards refreshed';
+    const money=finance?' · £'+(finance.gross/100).toFixed(2)+' rep revenue · £'+(finance.commission/100).toFixed(2)+' commission':' · No verified revenue breakdown';
+    const warning=issue?' Check FIXR revenue and commission against the £1 rate.':'';
     await db.batch([
-      db.prepare("UPDATE crew_sync SET state='done',finished=unixepoch(),detail=? WHERE day=?").bind(detail,day),
+      ...(finance?[db.prepare(`INSERT OR REPLACE INTO crew_rep_finance
+        SELECT 'NIGHT_SHIFT',MAX(reported_at),SUM(sold),?,? FROM crew_fixr_reps
+        WHERE event='NIGHT_SHIFT' HAVING COUNT(*)=? AND SUM(sold)=?`)
+        .bind(finance.gross,finance.commission,report.count,report.sold)]:[]),
+      db.prepare("UPDATE crew_sync SET state='done' ,finished=unixepoch(),detail=? WHERE day=?").bind(detail+money+warning,day),
       db.prepare(`INSERT OR IGNORE INTO crew_mail(id,subject,body) VALUES(?,?,?)`).bind('success-'+day,subject,
-        day+' · Night Shift · '+detail+'\n'+balances.pending+' open requests, £'+(balances.total/100).toFixed(2)+' outstanding, '+(balances.on_hold||0)+' awaiting settlement.\nCash rewards use lifetime sales. Verify settlement before transferring funds.\nhttps://knockknockox.com/crew/admin.html?page=payouts')
+        day+' · Night Shift · '+detail+money+warning+'\n'+balances.pending+' open requests, £'+(balances.total/100).toFixed(2)+' outstanding, '+(balances.on_hold||0)+' awaiting settlement.\nCash rewards use lifetime sales. Verify settlement before transferring funds.\nhttps://knockknockox.com/crew/admin.html?page=payouts')
     ]);
     return report;
-  } catch {
+  } catch(error) {
+    const reason=error?.message;
+    if(/^(FIXR sign-in is required|The FIXR report did not finish loading|Browser connection ended|Browser connection failed|FIXR totals or rep coverage disagree|Browserbase request failed \(\d+\))\.$/.test(reason)) stage=reason;
     const detail=stage+'. '+(lease.attempts<3?'Automatic retry scheduled.':'Daily attempts exhausted. Upload a verified report in Backstage.');
     await db.batch([
       db.prepare("UPDATE crew_sync SET state='failed',detail=?,finished=unixepoch() WHERE day=?").bind(detail,day),
