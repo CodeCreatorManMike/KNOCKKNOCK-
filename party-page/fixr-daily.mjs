@@ -1,9 +1,10 @@
+import {browserReport,verifiedRows} from './fixr-browser.mjs';
 import {saveFixrReport} from './crew.mjs';
 import {readFixrReport} from './dist/crew/fixr-report.js';
 
 // A FIXR-authorised, all-time rep report is required. Never use browser cookies.
 export async function syncFixrDaily(env, scheduledTime) {
-  if (!env.FIXR_REP_REPORT_URL) return;
+  if (!env.FIXR_REP_REPORT_URL && !env.FIXR_BROWSERBASE) return;
   const now = new Date(scheduledTime);
   if (now.getUTCHours() !== 8 || now.getUTCMinutes() > 10) return;
   const key = 'fixr-night-shift-' + now.toISOString().slice(0,10);
@@ -13,15 +14,21 @@ export async function syncFixrDaily(env, scheduledTime) {
     WHERE state='idle' OR (state='running' AND started<unixepoch()-240)`).bind(key).run();
   if (!lease.meta.changes) return;
   try {
-    const url = new URL(env.FIXR_REP_REPORT_URL);
-    if (url.protocol !== 'https:' || !url.hostname.endsWith('.fixr.co') || url.username || url.password)
-      throw Error('Invalid FIXR report host');
-    const headers = {Accept:'text/csv'};
-    if (env.FIXR_REP_REPORT_TOKEN) headers.Authorization = 'Bearer ' + env.FIXR_REP_REPORT_TOKEN;
-    const response = await fetch(url,{headers,redirect:'error',signal:AbortSignal.timeout(20000)});
-    if (!response.ok || !response.headers.get('content-type')?.includes('csv'))
-      throw Error('FIXR did not return a CSV');
-    const report = await saveFixrReport(db,readFixrReport(await response.text()));
+    let rows;
+    if (env.FIXR_BROWSERBASE) {
+      rows=verifiedRows(await browserReport(JSON.parse(env.FIXR_BROWSERBASE)));
+    } else {
+      const url = new URL(env.FIXR_REP_REPORT_URL);
+      if (url.protocol !== 'https:' || !url.hostname.endsWith('.fixr.co') || url.username || url.password)
+        throw Error('Invalid FIXR report host');
+      const headers = {Accept:'text/csv'};
+      if (env.FIXR_REP_REPORT_TOKEN) headers.Authorization = 'Bearer ' + env.FIXR_REP_REPORT_TOKEN;
+      const response = await fetch(url,{headers,redirect:'error',signal:AbortSignal.timeout(20000)});
+      if (!response.ok || !response.headers.get('content-type')?.includes('csv'))
+        throw Error('FIXR did not return a CSV');
+      rows = readFixrReport(await response.text());
+    }
+    const report=await saveFixrReport(db,rows);
     await db.prepare("UPDATE delivery SET state='done' WHERE key=?").bind(key).run();
     console.info(JSON.stringify({event:'fixr_daily_completed',...report}));
     return report;

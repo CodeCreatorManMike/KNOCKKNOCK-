@@ -373,3 +373,42 @@ test('cloud report retries a failed download and imports a full report once per 
   assert.equal(calls,2);
   assert.equal(sqlite.prepare('SELECT sold FROM crew_links').get().sold,4);
 });
+
+test('hosted FIXR browser uses its saved context and verifies the report total', async t => {
+  const {browserReport,verifiedRows}=await import('./fixr-browser.mjs');
+  const config={apiKey:'mock',projectId:'project',contextId:'context'};
+  const url='https://organiser-api.fixr.co/api/v2/reps/organiser/accounts/777354212/repped-events/performance-summary?format=csv&event=803611345';
+  const calls=[];
+  t.mock.method(globalThis,'fetch',async (url,options)=>{
+    calls.push(JSON.parse(options.body));
+    return Response.json({id:'session',connectUrl:'wss://connect.browserbase.com/session'});
+  });
+  class BrowserSocket {
+    readyState=1;
+    constructor(){queueMicrotask(()=>this.onopen());}
+    close(){this.readyState=3;}
+    send(raw){
+      const {method,id,sessionId}=JSON.parse(raw);
+      const result={
+        'Target.getTargets':{targetInfos:[{type:'page',targetId:'page'}]},
+        'Target.attachToTarget':{sessionId:'tab'},
+        'Runtime.evaluate':{result:{value:{count:4,url}}},
+        'Fetch.getResponseBody':{body:'Event name,Rep email,Number of tickets sold\nNIGHT SHIFT (KNOCK KNOCK),'+alice+',4'}
+      }[method] || {};
+      queueMicrotask(()=>{
+        if(method==='Page.navigate' && JSON.parse(raw).params.url===url)
+          this.onmessage({data:JSON.stringify({method:'Fetch.requestPaused',sessionId,params:{
+            requestId:'csv',responseStatusCode:200,responseHeaders:[{name:'Content-Type',value:'text/csv'}]
+          }})});
+        this.onmessage({data:JSON.stringify({id,result})});
+      });
+    }
+  }
+  t.mock.property(globalThis,'WebSocket',BrowserSocket);
+  const report=await browserReport(config);
+  assert.deepEqual(verifiedRows(report),[[alice,4]]);
+  assert.throws(()=>verifiedRows({...report,count:3}),/disagree/);
+  assert.equal(calls[0].browserSettings.context.id,'context');
+  assert.equal(calls[0].browserSettings.recordSession,false);
+  assert.equal(calls[1].status,'REQUEST_RELEASE');
+});
