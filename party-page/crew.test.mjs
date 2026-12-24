@@ -447,3 +447,42 @@ test('payouts reserve only bonuses, hold unverified transfers and retry encrypte
   assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM crew_payments').get().n,1);
   assert.equal(sqlite.prepare('SELECT bank FROM crew_payouts').get().bank,null);
 });
+
+test('missed daily run and failed mail trigger a single watchdog notice',async t=>{
+  const {default:monitor}=await import('./fixr-watchdog.mjs');
+  const {sqlite,env}=setup(t);
+  sqlite.exec(`CREATE TABLE delivery(key TEXT PRIMARY KEY,state TEXT,started INTEGER);
+    CREATE TABLE board_exports(kind TEXT,retry_after INTEGER)`);
+  const event={scheduledTime:Date.parse('2026-12-25T08:30:00Z')};
+  const mails=[];
+  env.TEAM_EMAIL={send:async msg=>{mails.push(msg);return {messageId:'ok'};}};
+  await monitor.scheduled(event,env);
+  await monitor.scheduled(event,env);
+  assert.equal(mails.length,1);
+  assert.match(mails[0].text,/missing/);
+  sqlite.exec(`INSERT INTO crew_sync(day,attempts,started,state) VALUES('2026-12-25',1,0,'done')`);
+  await monitor.scheduled(event,env);
+  assert.equal(mails.length,1);
+  sqlite.exec(`INSERT INTO crew_mail(id,subject,body,attempts) VALUES('test','test','test',1)`);
+  await monitor.scheduled(event,env);
+  assert.equal(mails.length,2);
+  assert.match(mails[1].text,/unconfirmed emails/);
+});
+
+test('an unpaid request can be cancelled on refund and the corrected balance can be requested once',async t=>{
+  const {sqlite,call,join,event}=setup(t);
+  const cookie=await join(alice);
+  event(alice,'show',25,0);
+  const {id}=await (await call('payout',{...bank,password,amount:1000},{cookie})).json();
+  sqlite.exec('UPDATE crew_links SET sold=24,settled=24');
+  assert.equal((await call('admin/paid',{id},{admin:true})).status,409);
+  const admin='__Host-crew-access='+randomBytes(32).toString('hex');
+  sqlite.prepare('INSERT INTO crew_access_sessions VALUES(?,unixepoch()+3600)').run(createHash('sha256').update(admin.split('=')[1]).digest('hex'));
+  assert.ok((await call('access/cancel',{id},{cookie:admin})).ok);
+  assert.equal((await call('access/cancel',{id},{cookie:admin})).status,409);
+  const data=await (await call('me',undefined,{cookie})).json();
+  assert.equal(data.available,300);
+  assert.equal(data.payouts[0].status,'cancelled');
+  assert.equal(sqlite.prepare('SELECT bank FROM crew_payouts').get().bank,null);
+  assert.equal((await call('payout',{...bank,password,amount:300},{cookie})).status,201);
+});
