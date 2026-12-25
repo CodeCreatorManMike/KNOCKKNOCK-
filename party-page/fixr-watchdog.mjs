@@ -1,3 +1,4 @@
+import {teamMailer} from './notifications.mjs';
 // Separate scheduled Worker. No public routes or browser credentials. Only read aggregate health data.
 export default {
   async scheduled(event,env) {
@@ -24,12 +25,14 @@ export default {
       issue='Could not read the production ledger. Check Cloudflare D1.';
     }
     try {
-      const receipt=await env.TEAM_EMAIL.send({
-        from:'notifications@notify.knockknockox.com',to:'knockknockox@gmail.com',
-        subject:'Knock Knock · daily checks need attention',
-        text:day+' · '+issue+'\nhttps://knockknockox.com/crew/admin.html?page=payouts'
+      const send=await teamMailer(env);
+      const subject='Knock Knock · daily checks need attention';
+      const body=day+' · '+issue+'\nhttps://knockknockox.com/crew/admin.html?page=payouts';
+      await send(subject,body,undefined,'watchdog-'+day+'-'+issue).catch(async error=>{
+        if(!env.RESEND_API_KEY || !env.TEAM_EMAIL) throw error;
+        const backup=await teamMailer({TEAM_EMAIL:env.TEAM_EMAIL});
+        await backup(subject,body);
       });
-      if(!receipt?.messageId) throw Error('No receipt');
     } catch(error) {
       await env.DB.prepare("DELETE FROM delivery WHERE key=?").bind('watchdog-'+day+'-'+issue).run();
       throw error;

@@ -52,7 +52,22 @@ async function mail(token, subject, text, attachment, recipient = TEAM, html) {
   return google(token, "/gmail/v1/users/me/messages/send", {method:"POST", body:JSON.stringify({raw})});
 }
 
-async function teamMailer(env) {
+export async function teamMailer(env) {
+  if(env.RESEND_API_KEY) {
+    return async (subject,text,attachment,key)=>{
+      const response=await fetch('https://api.resend.com/emails',{
+        method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),
+        headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json',
+          ...(key && {'Idempotency-Key':key})},
+        body:JSON.stringify({from:PROMOTER_SENDER,to:[TEAM],reply_to:TEAM,subject,text,
+          ...(attachment && {attachments:[{filename:'knock-knock-entries.json',content:base64(attachment)}]})})
+      });
+      if(!response.ok) throw Error('Resend rejected team email ('+response.status+')');
+      const receipt=await response.json();
+      if(!receipt.id) throw Error('Missing Resend receipt');
+      return receipt;
+    };
+  }
   if (!env.TEAM_EMAIL) {
     const token = await accessToken(env);
     return (subject,text,attachment) => mail(token,subject,text,attachment);
@@ -143,7 +158,7 @@ async function meeting(token, row, data) {
 }
 
 export async function runScheduled(event, env) {
-  if (!env.TEAM_EMAIL && (!env.GOOGLE_REFRESH_TOKEN || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET)) return;
+  if (!env.RESEND_API_KEY && !env.TEAM_EMAIL && (!env.GOOGLE_REFRESH_TOKEN || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET)) return;
   const db = env.DB;
   await db.exec("CREATE TABLE IF NOT EXISTS delivery (key TEXT PRIMARY KEY, state TEXT, started INTEGER)");
   await db.exec("CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY, kind TEXT, received TEXT, details TEXT)");
@@ -250,17 +265,7 @@ export async function sendCrewMail(env) {
     try {
       const attachment=item.bank ? JSON.stringify({reference:item.payout,encryptedBankDetails:item.bank}) : undefined;
       const body=item.payout && !item.bank ? 'This request has closed. Check the history before taking any action. '+item.payout : item.body;
-      const receipt=await send(item.subject,body,attachment).catch(async error=>{
-        if(!env.RESEND_API_KEY) throw error;
-        const response=await fetch('https://api.resend.com/emails',{
-          method:'POST',signal:AbortSignal.timeout(10000),
-          headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':item.id},
-          body:JSON.stringify({from:PROMOTER_SENDER,to:[TEAM],subject:item.subject,text:body,
-            ...(attachment && {attachments:[{filename:'knock-knock-entries.json',content:base64(attachment)}]})})
-        });
-        if(!response.ok) throw Error('Backup delivery failed');
-        return response.json();
-      });
+      const receipt=await send(item.subject,body,attachment,item.id);
       if(!receipt?.id) throw Error('No mail receipt');
       await db.prepare('UPDATE crew_mail SET receipt=?,sent_at=unixepoch() WHERE id=?').bind(receipt.id,item.id).run();
     } catch {

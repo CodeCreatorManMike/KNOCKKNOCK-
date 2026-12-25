@@ -58,3 +58,18 @@ test('promoter mail uses the authenticated Resend sender without Gmail', async t
   assert.match(sent[1].subject,/password changed/);
   assert.match(sent[2].html,/Activate my dashboard/);
 });
+
+test('Resend takes priority for team alerts and encrypted attachments',async t=>{
+  const {teamMailer}=await import('./notifications.mjs');
+  const env={RESEND_API_KEY:'test',TEAM_EMAIL:{send:()=>assert.fail('Unexpected fallback')}};
+  t.mock.method(globalThis,'fetch',async (url,options)=>{
+    assert.equal(url,'https://api.resend.com/emails');
+    assert.equal(options.headers['Idempotency-Key'],'request-test');
+    const payload=JSON.parse(options.body);
+    assert.deepEqual(payload.to,['knockknockox@gmail.com']);
+    assert.equal(Buffer.from(payload.attachments[0].content,'base64').toString(),'encrypted');
+    return Response.json({id:'accepted'});
+  });
+  const send=await teamMailer(env);
+  assert.equal((await send('Test','Test','encrypted','request-test')).id,'accepted');
+});
