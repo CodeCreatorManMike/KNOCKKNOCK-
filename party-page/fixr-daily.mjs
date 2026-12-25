@@ -48,7 +48,7 @@ export async function syncFixrDaily(env, scheduledTime, manual=false) {
         throw Error('Invalid FIXR report host');
       const headers = {Accept:'text/csv'};
       if (env.FIXR_REP_REPORT_TOKEN) headers.Authorization = 'Bearer ' + env.FIXR_REP_REPORT_TOKEN;
-      const response = await fetch(url,{headers,redirect:'error',signal:AbortSignal.timeout(20000)});
+      const response = await fetch(url,{headers,redirect:'manual',signal:AbortSignal.timeout(20000)});
       if (!response.ok || !response.headers.get('content-type')?.includes('csv'))
         throw Error('FIXR did not return a CSV');
       rows = readFixrReport(await response.text());
@@ -82,7 +82,7 @@ export async function syncFixrDaily(env, scheduledTime, manual=false) {
   } catch(error) {
     const reason=error?.message;
     if(error?.name==='TimeoutError') stage='Browserbase API timed out';
-    if(/^(FIXR sign-in is required|The FIXR report did not finish loading|Browser connection ended|Browser connection failed|FIXR totals or rep coverage disagree|Browserbase request failed \(\d+\))\.$/.test(reason)) stage=reason;
+    if(/^(FIXR sign-in is required|The FIXR report did not finish loading|Browser connection ended|Browser connection failed|FIXR totals or rep coverage disagree|Browserbase API timed out|Browserbase API unreachable|Browserbase request failed \(\d+\))\.$/.test(reason)) stage=reason;
     const detail=stage.replace(/\.$/,'')+'. '+(lease.attempts<3?'Automatic retry scheduled.':'Daily attempts exhausted. Upload a verified report in Backstage.');
     await db.batch([
       db.prepare("UPDATE crew_sync SET state='failed',detail=?,finished=unixepoch() WHERE day=?").bind(detail,day),

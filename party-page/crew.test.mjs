@@ -360,6 +360,7 @@ test('cloud report retries a failed download and imports a full report once per 
   t.mock.method(globalThis,'fetch',async (url,options)=>{
     calls++;
     assert.equal(options.headers.Authorization,'Bearer test');
+    assert.equal(options.redirect,'manual');
     if(calls===1) return new Response('Sign in',{status:403});
     return new Response('Event name,Rep email,Number of tickets sold\nNIGHT SHIFT (KNOCK KNOCK),'+alice+',4',
       {headers:{'Content-Type':'text/csv'}});
@@ -384,6 +385,7 @@ test('hosted FIXR browser verifies all rep IDs and the total', async t => {
   let total=4;
   const calls=[];
   t.mock.method(globalThis,'fetch',async (url,options)=>{
+    assert.equal(options.redirect,'manual');
     calls.push(JSON.parse(options.body));
     return Response.json({id:'session',connectUrl:'wss://connect.browserbase.com/session'});
   });

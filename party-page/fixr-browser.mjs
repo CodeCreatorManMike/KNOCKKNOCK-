@@ -2,11 +2,20 @@ const overview = 'https://organiser.fixr.co/accounts/777354212/events/803611345/
 const manage = overview.replace('/overview','/manage');
 
 export async function browserbase(config, path, body) {
-  const res = await fetch('https://api.browserbase.com/v1/' + path, {
-    method: body ? 'POST' : 'GET', redirect:'error', signal:AbortSignal.timeout(12000),
-    headers:{'X-BB-API-Key':config.apiKey,'Content-Type':'application/json'},
-    body:body && JSON.stringify(body)
-  });
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),12000);
+  let res;
+  try {
+    res=await fetch('https://api.browserbase.com/v1/' + path, {
+      method: body ? 'POST' : 'GET', redirect:'manual', signal:controller.signal,
+      headers:{'X-BB-API-Key':config.apiKey,'Content-Type':'application/json'},
+      body:body && JSON.stringify(body)
+    });
+  } catch {
+    throw Error(controller.signal.aborted?'Browserbase API timed out.':'Browserbase API unreachable.');
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) throw Error('Browserbase request failed ('+res.status+').');
   return res.json();
 }
@@ -135,7 +144,7 @@ export async function browserReport(config,known) {
   const session=await startSession(config);
   let browser;
   try {
-    browser=await connect(session);
+    browser=await connect(session).catch(()=>{throw Error("Browser connection failed.");});
     return await readReport(browser,known);
   } finally {
     browser?.close();
