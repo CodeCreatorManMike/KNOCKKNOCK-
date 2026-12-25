@@ -51,7 +51,7 @@ function setup(t) {
   const sqlite = new DatabaseSync(':memory:');
   t.after(() => sqlite.close());
   sqlite.exec(schema);
-  for (const file of ['crew-rewards.sql','crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql','crew-ticket-perks.sql','crew-password-reset.sql','crew-fixr-reps.sql']) {
+  for (const file of ['crew-rewards.sql','crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql','crew-ticket-perks.sql','crew-password-reset.sql','crew-fixr-reps.sql','crew-sales-sheet.sql']) {
     sqlite.exec(readFileSync(new URL(file, import.meta.url), 'utf8'));
   }
   const env = {
@@ -487,4 +487,28 @@ test('an unpaid request can be cancelled on refund and the corrected balance can
   assert.equal(data.payouts[0].status,'cancelled');
   assert.equal(sqlite.prepare('SELECT bank FROM crew_payouts').get().bank,null);
   assert.equal((await call('payout',{...bank,password,amount:300},{cookie})).status,201);
+});
+
+test('sheet corrections follow a matched rep, reject stale edits and survive unchanged reports',async t=>{
+  const {sqlite,call,join}=setup(t);
+  const cookie=await join(alice);
+  const admin=randomBytes(32).toString('hex');
+  sqlite.prepare('INSERT INTO crew_access_sessions VALUES(?,unixepoch()+3600)').run(createHash('sha256').update(admin).digest('hex'));
+  const access={cookie:'__Host-crew-access='+admin};
+  sqlite.exec("INSERT INTO crew_events VALUES ('NIGHT_SHIFT','Night Shift')");
+  sqlite.prepare("INSERT INTO crew_fixr_reps VALUES('NIGHT_SHIFT','1',?,4,unixepoch())").run(alice);
+  const row={email:alice,id:'1',source:4,revision:1,sold:10,reason:'Verified tickets'};
+  const apply=()=>call('access/sheet-corrections',{rows:[row]},access);
+  assert.equal((await call('access/sheet-corrections',{rows:[row]},{cookie})).status,401);
+  assert.equal((await apply()).status,200);
+  assert.equal((await apply()).status,409);
+  const profile=async()=>(await (await call('me',undefined,{cookie})).json());
+  assert.equal((await profile()).available,300);
+  assert.equal((await profile()).events[0].corrected,1);
+  await call('access/fixr-report',{rows:[[alice,4]]},access);
+  assert.equal((await profile()).events[0].sold,10);
+  await call('access/fixr-report',{rows:[[alice,5]]},access);
+  assert.equal((await profile()).events[0].sold,5);
+  assert.equal((await profile()).available,0);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM crew_mail WHERE id LIKE ?').get('expire-%').n,1);
 });

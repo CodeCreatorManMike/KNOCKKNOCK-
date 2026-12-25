@@ -57,7 +57,8 @@ export async function syncFixrDaily(env, scheduledTime, manual=false) {
     const report=await saveFixrReport(db,rows,repIds);
     const summary=await db.prepare(`SELECT COUNT(*) reps,SUM(r.sold) sold,
       SUM(u.email IS NULL) unmatched, SUM(CASE WHEN u.email IS NULL THEN r.sold ELSE 0 END) unassigned,
-      SUM(u.email IS NOT NULL AND (l.sold IS NULL OR l.sold<>r.sold)) errors
+      SUM(u.email IS NOT NULL AND (l.sold IS NULL OR (l.sold<>r.sold AND NOT EXISTS
+        (SELECT 1 FROM crew_corrections c WHERE c.email=r.email AND c.expired IS NULL AND c.source=r.sold AND c.sold=l.sold)))) errors
       FROM crew_fixr_reps r LEFT JOIN crew_users u ON u.email=r.email
       LEFT JOIN crew_links l ON l.user=r.email AND l.event=r.event WHERE r.event='NIGHT_SHIFT'`).first();
     if(summary.errors || summary.reps!==report.count || summary.sold!==report.sold) throw Error('Reconciliation failed');

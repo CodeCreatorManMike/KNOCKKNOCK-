@@ -16,7 +16,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/ja
 addTimingSafeEqual();
 mkdirSync(join(root,'.local'),{recursive:true});
 const sqlite=new DatabaseSync(process.env.PREVIEW_DB || join(root,'.local','preview.sqlite3'));
-for(const file of ['crew.sql','crew-rewards.sql','crew-ticket-perks.sql','crew-fixr-reps.sql','finance.sql']) sqlite.exec(readFileSync(join(root,file),'utf8'));
+for(const file of ['crew.sql','crew-rewards.sql','crew-ticket-perks.sql','crew-fixr-reps.sql','crew-sales-sheet.sql','finance.sql']) sqlite.exec(readFileSync(join(root,file),'utf8'));
 const env={
   DB:localD1(sqlite),CREW_ACCESS_PASSWORD:password,
   ASSETS:{fetch:async request=>{

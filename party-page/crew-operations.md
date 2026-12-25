@@ -9,6 +9,8 @@ Apply `party-page/crew.sql` to the Worker’s D1 binding `DB` in the intended en
 ```sh
 wrangler d1 execute DB --remote --file party-page/crew.sql
 wrangler d1 execute DB --remote --file party-page/crew-rewards.sql
+wrangler d1 execute DB --remote --file party-page/crew-fixr-reps.sql
+wrangler d1 execute DB --remote --file party-page/crew-sales-sheet.sql
 wrangler secret put CREW_ADMIN_TOKEN
 wrangler secret put CREW_BANK_KEY
 wrangler secret put MONDAY_API_TOKEN

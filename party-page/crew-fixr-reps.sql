@@ -29,6 +29,7 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS crew_fixr_rep_refresh AFTER UPDATE OF sold ON crew_fixr_reps
 WHEN EXISTS (SELECT 1 FROM crew_users WHERE email=NEW.email)
+  AND NOT EXISTS (SELECT 1 FROM crew_corrections WHERE email=NEW.email AND expired IS NULL AND source=NEW.sold AND NEW.event='NIGHT_SHIFT')
 BEGIN
   SELECT RAISE(ABORT,'Check settled totals') WHERE EXISTS (
     SELECT 1 FROM crew_links WHERE user=NEW.email AND event=NEW.event AND settled>NEW.sold

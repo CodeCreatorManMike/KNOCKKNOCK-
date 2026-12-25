@@ -19,7 +19,7 @@ const dates=result=>result.log.rows.filter(row=>row.subscription).map(row=>row.d
 function setup(t) {
   const sqlite=new DatabaseSync(':memory:');
   t.after(()=>sqlite.close());
-  for(const file of ['crew.sql','crew-rewards.sql','crew-fixr-reps.sql','crew-ticket-perks.sql','finance.sql']) sqlite.exec(readFileSync(new URL(file,import.meta.url),'utf8'));
+  for(const file of ['crew.sql','crew-rewards.sql','crew-fixr-reps.sql','crew-sales-sheet.sql','crew-ticket-perks.sql','finance.sql']) sqlite.exec(readFileSync(new URL(file,import.meta.url),'utf8'));
   const env={DB:localD1(sqlite),CREW_ACCESS_PASSWORD:password,CREW_ADMIN_TOKEN:randomUUID()};
   const call=(route,body={},{cookie,headers={}}={})=>handleCrew(new Request(origin+'/api/crew/'+route,{method:'POST',
     body:typeof body==='string'?body:JSON.stringify(body),headers:{origin,'content-type':'application/json',...(cookie && {cookie}),...headers}}),env);

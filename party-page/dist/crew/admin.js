@@ -1,4 +1,4 @@
-import {readFixrReport} from './fixr-report.js';
+import {readFixrReport,readCorrections} from './fixr-report.js?v=sales-1';
 const $=id=>document.getElementById(id), view=$('view');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const p=new URLSearchParams(location.search), page=p.get('page')||'promoters';
@@ -39,6 +39,46 @@ async function promoters(){
    <p>Use the complete all-time report for a manual recovery.</p>
    <form id="fixr-upload" class="inline-form"><label>FIXR CSV<input type="file" accept=".csv" required></label>
    <button class="primary" disabled>Apply report</button></form><p id="fixr-preview" role="status"></p></section>`);
+ view.insertAdjacentHTML('afterbegin',`<section class="panel"><h2>Promoter sales sheet</h2>
+   <p><a href="https://docs.google.com/spreadsheets/d/1IyuF4rvClIP3QNKiR9l6TC0NXbY6nnYQnOVwUyrN-zg/edit?usp=drivesdk" target="_blank" rel="noopener">Open Google Sheet ↗</a></p>
+   <p>Enter the corrected event total and reason in H and I. Download the Sales tab as CSV and review changes here.</p>
+   <form id="adjust" class="inline-form"><label>Sales CSV<input type="file" accept=".csv" required></label>
+   <button class="primary" disabled>Apply corrections</button></form><p id="adjust-preview" role="status"></p>
+   <details><summary>Connect daily Google Sheets updates</summary><p>Copy the setup into Extensions → Apps Script. Run installSalesSync and authorise Google. Generating a new setup replaces the previous read key.</p>
+   <button class="secondary" id="sheet-setup">Copy daily setup</button><textarea id="setup-text" readonly hidden></textarea></details></section>`);
+ const adjust=$('adjust'),source=adjust.querySelector('input'),submit=adjust.querySelector('button');
+ let changes;
+ source.onchange=async()=>{
+   submit.disabled=true;
+   changes=null;
+   const selected=source.files[0];
+   if(!selected) return;
+   try {
+     const parsed=readCorrections(await selected.text());
+     if(source.files[0]!==selected) return;
+     $('adjust-preview').textContent=parsed.map(r=>r.email+' · '+r.source+' FIXR → '+r.sold+' corrected · '+r.reason).join(' | ');
+     changes=parsed;
+     submit.disabled=false;
+   } catch(error){$('adjust-preview').textContent=error.message;}
+ };
+ form('adjust',async()=>{
+   if(!changes || !confirm('Apply '+changes.length+' sales corrections to promoter dashboards?')) return;
+   const result=await api('sheet-corrections',{rows:changes});
+   await promoters();
+   $('message').textContent=result.count+' dashboard corrections applied.';
+ });
+ $('sheet-setup').onclick=async()=>{
+   try {
+     const script=await fetch('/crew/sales-sync.txt');
+     if(!script.ok) throw Error('Setup unavailable.');
+     const template=await script.text();
+     if(!template.includes('SHEET_READ_KEY')) throw Error('Setup unavailable.');
+     const {token}=await api('sheet-key');
+     const code=template.replace('SHEET_READ_KEY',token);
+     try{await navigator.clipboard.writeText(code);$('message').textContent='Setup copied. Paste into Apps Script.';}
+     catch{$('setup-text').hidden=false;$('setup-text').value=code;$('setup-text').select();}
+   }catch(error){$('message').textContent=error.message;}
+ };
  const upload=$('fixr-upload'), file=upload.querySelector('input'), apply=upload.querySelector('button');
  let rows;
  file.onchange=async()=>{

@@ -179,6 +179,10 @@ function renderProgress(previous) {
       day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'
     });
     $('sales-source').textContent = 'FIXR import · ' + date + ' UK time';
+    if(rep.corrected) {
+      $('rep-rank').textContent+=' · FIXR ranking';
+      $('sales-source').textContent+=' · Team correction applied to '+rep.fixr_sold+' FIXR sales';
+    }
   }
   $('tier-name').textContent = reported ? (current?.name ?? 'New recruit') : 'Pending';
   $('tier-settled').textContent = settled + ' verified of ' + sold + ' sold';

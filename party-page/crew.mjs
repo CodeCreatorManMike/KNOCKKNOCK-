@@ -196,6 +196,21 @@ export async function handleCrew(request,env,ctx) {
   try {
     const url=new URL(request.url), path=url.pathname.slice('/api/crew/'.length), db=env.DB;
     requireValue(request.method===(path==='me'?'GET':'POST'),405,'Method unavailable.');
+    if(path==='sheet-read') {
+      const token=request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+      requireValue(token && await db.prepare('SELECT 1 FROM crew_sheet_access WHERE token=?').bind(await digest(token)).first(),403,'Sheet key required.');
+      const {results}=await db.prepare(`WITH roster AS (
+        SELECT email FROM crew_users UNION SELECT email FROM crew_fixr_reps WHERE event='NIGHT_SHIFT'
+      )
+      SELECT a.email,r.rep_id id,r.sold fixr,l.sold live,l.settled,
+        coalesce(b.sold,0)-coalesce(l.sold,0) other,b.email is not null registered,
+        l.revision rev,datetime(r.reported_at,'unixepoch') stamp
+      FROM roster a LEFT JOIN crew_fixr_reps r ON r.email=a.email AND r.event='NIGHT_SHIFT'
+      LEFT JOIN crew_links l ON l.user=a.email AND l.event='NIGHT_SHIFT'
+      LEFT JOIN crew_balance b ON b.email=a.email ORDER BY r.sold DESC,a.email`).all();
+      const tiers=await db.prepare('SELECT tickets,name,bonus FROM crew_milestones ORDER BY tickets').all();
+      return reply({rows:results,tiers:tiers.results});
+    }
     const isAdmin=path.startsWith('admin/');
     if(isAdmin) requireValue(env.CREW_ADMIN_TOKEN && request.headers.get('Authorization')==='Bearer '+env.CREW_ADMIN_TOKEN,403,'Organiser access required.');
     let data={};
@@ -231,6 +246,30 @@ export async function handleCrew(request,env,ctx) {
       if (action.startsWith('ops-')) {
         const result=await operations(action.slice(4),data,db,env);
         return result || reply({error:'Unknown action.'},404);
+      }
+      if(action==='sheet-key') {
+        const token=random();
+        await db.batch([db.prepare('DELETE FROM crew_sheet_access'),
+          db.prepare('INSERT INTO crew_sheet_access VALUES(?,unixepoch())').bind(await digest(token))]);
+        return reply({token});
+      }
+      if(action==='sheet-corrections') {
+        requireValue(Array.isArray(data.rows) && data.rows.length>0 && data.rows.length<=40,400,'Choose up to 40 corrections.');
+        const seen=new Set();
+        const statements=[];
+        for(const row of data.rows) {
+          const {email,id,source,sold,revision,reason}=row;
+          requireValue(emailOK(email) && !seen.has(email) && /^\d+$/.test(id) &&
+            [source,sold,revision].every(n=>Number.isSafeInteger(n)&&n>=0) && sold<=350 &&
+            typeof reason==='string' && reason.trim() && reason.length<=160,400,'Check the corrected totals and reasons.');
+          seen.add(email);
+          statements.push(db.prepare('UPDATE crew_corrections SET expired=unixepoch() WHERE email=? AND expired IS NULL').bind(email),
+            db.prepare(`INSERT INTO crew_corrections VALUES(?,?,?,?,?,?,?,unixepoch(),NULL)`)
+              .bind(crypto.randomUUID(),email,id,source,sold,revision,reason.trim()));
+        }
+        try { await db.batch(statements); }
+        catch { throw new RequestError(409,'Refresh the sheet. A count, account, revision or settled total changed.'); }
+        return reply({count:seen.size});
       }
       if (action==='retry-sync') {
         await limitAttempts(db,'manual-report:'+key);
@@ -421,13 +460,14 @@ export async function handleCrew(request,env,ctx) {
     if(path==='me') {
       const [events,balance,payouts,tiers]=await db.batch([
         db.prepare(`SELECT e.id,e.name,CASE WHEN l.url NOT LIKE 'https://organiser.fixr.co/%' THEN l.url END AS url,
-          l.sold,l.settled,l.revision,rep.reported_at,rep.rep_rank,rep.rep_count
+          l.sold,l.settled,l.revision,rep.reported_at,rep.rep_rank,rep.rep_count,
+          rep.sold AS fixr_sold,rep.sold<>l.sold AS corrected
           FROM crew_events e JOIN crew_links l ON e.id=l.event
           LEFT JOIN (
             SELECT event,email,sold,reported_at,RANK() OVER (PARTITION BY event ORDER BY sold DESC) AS rep_rank,
               COUNT(*) OVER (PARTITION BY event) AS rep_count
             FROM crew_fixr_reps
-          ) rep ON rep.event=l.event AND rep.email=l.user AND rep.sold=l.sold AND e.id='NIGHT_SHIFT'
+          ) rep ON rep.event=l.event AND rep.email=l.user AND e.id='NIGHT_SHIFT'
           WHERE l.user=? ORDER BY e.rowid DESC`).bind(email),
         db.prepare('SELECT available,confirmed,earned FROM crew_balance WHERE email=?').bind(email),
         db.prepare(`SELECT amount,CASE WHEN c.id IS NOT NULL THEN 'cancelled' ELSE status END status,created
@@ -456,7 +496,7 @@ export async function handleCrew(request,env,ctx) {
           AND NOT EXISTS (SELECT 1 FROM crew_payouts WHERE user=email AND status='pending' AND bank IS NOT NULL)
           AND NOT EXISTS (SELECT 1 FROM crew_links l WHERE l.user=email AND l.event='NIGHT_SHIFT'
             AND NOT EXISTS (SELECT 1 FROM crew_fixr_reps r WHERE r.event=l.event AND r.email=l.user
-              AND r.sold=l.sold AND r.reported_at>=unixepoch()-93600))
+              AND (r.sold=l.sold OR EXISTS (SELECT 1 FROM crew_corrections c WHERE c.email=l.user AND c.sold=l.sold AND c.source=r.sold AND c.expired IS NULL)) AND r.reported_at>=unixepoch()-93600))
           RETURNING amount`)
         .bind(id,new Date().toISOString(),bank,email,data.amount??null).first();
       requireValue(row,409,'Check your latest balance and pending requests. A current FIXR report is required.');

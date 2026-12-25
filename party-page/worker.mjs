@@ -67,6 +67,9 @@ export default {
       if (result.ok && ["/api/crew/payout", "/api/crew/admin/paid", "/api/crew/access/paid", "/api/crew/access/cancel", "/api/crew/help"].includes(url.pathname)) ctx.waitUntil(syncBoards(env));
       if (result.ok && ["/api/crew/admin/sales","/api/crew/access/sale-snapshot","/api/crew/access/fixr-report"].includes(url.pathname)) ctx.waitUntil(sendPromoterSaleAlerts(env));
       if (result.ok && /\/(payout|paid|cancel)$/.test(url.pathname)) ctx.waitUntil(sendCrewMail(env));
+      if(result.ok && url.pathname==='/api/crew/access/sheet-corrections') {
+        ctx.waitUntil(Promise.all([sendCrewMail(env),sendPromoterSaleAlerts(env)]));
+      }
       if (result.ok && url.pathname === "/api/crew/help") ctx.waitUntil(sendSupportNotifications(env));
       return result;
     }

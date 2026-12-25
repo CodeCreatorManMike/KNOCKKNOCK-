@@ -1,0 +1,77 @@
+// Bound Google Apps Script for the private Night Shift Sales sheet.
+const BOOK = '1IyuF4rvClIP3QNKiR9l6TC0NXbY6nnYQnOVwUyrN-zg';
+function installSalesSync() {
+  const props = PropertiesService.getScriptProperties();
+  const key = 'SHEET_READ_KEY';
+  if (key.length === 64) props.setProperty('READ_KEY', key);
+  refreshSales();
+  for (const trigger of ScriptApp.getProjectTriggers()) {
+    if (trigger.getHandlerFunction() === 'refreshSales') ScriptApp.deleteTrigger(trigger);
+  }
+  ScriptApp.newTrigger('refreshSales').timeBased().everyHours(1).create();
+}
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Knock Knock').addItem('Refresh sales','refreshSales').addToUi();
+}
+function refreshSales() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const book = SpreadsheetApp.openById(BOOK);
+    const sheet = book.getSheetByName('Sales');
+    const key = PropertiesService.getScriptProperties().getProperty('READ_KEY');
+    const response = UrlFetchApp.fetch('https://knockknockox.com/api/crew/sheet-read', {
+      method:'post', contentType:'application/json', payload:'{}', followRedirects:false,
+      headers:{Authorization:'Bearer '+key}
+    });
+    const {rows,tiers} = JSON.parse(response.getContentText());
+    const data = sheet.getDataRange().getValues();
+    if (data[0][0]!=='Login email' || data[0][7]!=='Correction' || data[0][15]!=='Revision')
+      throw Error('Restore the original Sales headers.');
+    const byEmail = new Map(rows.map(r=>[r.email,r]));
+    const seen = new Set();
+    const current = [];
+    const revisions = [];
+    const pending = [];
+    for (const row of data.slice(1)) {
+      const email = row[0];
+      if (!email || seen.has(email) || !byEmail.has(email)) throw Error('Check duplicate or missing login emails.');
+      seen.add(email);
+      const record = byEmail.get(email);
+      if (row[7]!=='' && record.live===row[7] && record.rev>Number(row[15])) {
+        sheet.getRange(seen.size+1,8,1,2).clearContent();
+        add(record);
+      } else if (row[7]!=='' || row[8]!=='') {
+        // Keep the original version for a draft. Backstage rejects stale corrections.
+        current.push(row.slice(0,7));
+        revisions.push(row.slice(15,17));
+        if (Number(row[15])!==record.rev || Number(row[3])!==record.fixr) pending.push(email);
+      } else add(record);
+    }
+    function add(r) {
+      current.push([r.email,r.id||'',r.registered?(r.id?'Matched':'No FIXR record'):'No login',
+        r.fixr??'',r.live??'',r.registered?r.other:'',r.settled??'']);
+      revisions.push([r.rev??'',r.stamp||'']);
+    }
+    for (const row of rows) if (!seen.has(row.email)) add(row);
+    if (!current.length || tiers.length!==4) throw Error('Incomplete sales report.');
+    const firstNew=data.length+1;
+    const extra=current.length-data.length+1;
+    if(extra>0) {
+      sheet.getRange(2,1,1,17).copyTo(sheet.getRange(firstNew,1,extra,17),SpreadsheetApp.CopyPasteType.PASTE_FORMAT,false);
+      sheet.getRange(2,10,1,6).copyTo(sheet.getRange(firstNew,10,extra,6),SpreadsheetApp.CopyPasteType.PASTE_FORMULA,false);
+      sheet.getRange(2,8,1,1).copyTo(sheet.getRange(firstNew,8,extra,1),SpreadsheetApp.CopyPasteType.PASTE_DATA_VALIDATION,false);
+    }
+    sheet.getRange(2,1,current.length,7).setValues(current);
+    if(extra>0 && sheet.getFilter()) {
+      sheet.getFilter().remove();
+      sheet.getRange(1,1,current.length+1,17).createFilter();
+    }
+    sheet.getRange(2,16,current.length,2).setValues(revisions);
+    book.getSheetByName('Tiers').getRange(3,1,4,3).setValues(tiers.map(t=>[t.tickets,t.name,t.bonus/100]));
+    if (pending.length) throw Error('Sales changed during a correction. Review drafts before applying.');
+  } finally {
+    SpreadsheetApp.flush();
+    lock.releaseLock();
+  }
+}
