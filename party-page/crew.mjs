@@ -182,12 +182,15 @@ async function startPasswordReset(env,email) {
   link.hash='reset='+resetKey;
   return sendCrewPasswordEmail(env,email,link.href);
 }
-function passwordMailTask(ctx,task) {
+function passwordMailTask(ctx,task,db,service) {
+  const track=state=>db.prepare(`INSERT INTO crew_health VALUES(?,unixepoch(),?)
+    ON CONFLICT(service) DO UPDATE SET checked=excluded.checked,state=excluded.state`).bind(service,state).run();
   const delivery=task.then(receipt=>{
-    if (receipt) console.info(JSON.stringify({event:'crew_password_email_accepted'}));
+    if (receipt) return track('accepted');
   }).catch(error=>{
     const code=/^(?:Google (?:authorisation failed|API request failed):|Promoter email provider returned) (invalid_grant|invalid_client|unauthorized_client|[0-9]{3})$/.exec(error.message)?.[1];
     console.error(JSON.stringify({event:'crew_password_email_failed',code:code || 'unconfirmed'}));
+    return track('failed');
   });
   return ctx ? ctx.waitUntil(delivery) : delivery;
 }
@@ -209,6 +212,7 @@ export async function handleCrew(request,env,ctx) {
       LEFT JOIN crew_links l ON l.user=a.email AND l.event='NIGHT_SHIFT'
       LEFT JOIN crew_balance b ON b.email=a.email ORDER BY r.sold DESC,a.email`).all();
       const tiers=await db.prepare('SELECT tickets,name,bonus FROM crew_milestones ORDER BY tickets').all();
+      await db.prepare("INSERT OR REPLACE INTO crew_health VALUES('sheet',unixepoch(),'read')").run();
       return reply({rows:results,tiers:tiers.results});
     }
     const isAdmin=path.startsWith('admin/');
@@ -249,7 +253,7 @@ export async function handleCrew(request,env,ctx) {
       }
       if(action==='sheet-key') {
         const token=random();
-        await db.batch([db.prepare('DELETE FROM crew_sheet_access'),
+        await db.batch([db.prepare("DELETE FROM crew_health WHERE service='sheet'"),db.prepare('DELETE FROM crew_sheet_access'),
           db.prepare('INSERT INTO crew_sheet_access VALUES(?,unixepoch())').bind(await digest(token))]);
         return reply({token});
       }
@@ -276,6 +280,37 @@ export async function handleCrew(request,env,ctx) {
         const run=await db.prepare("SELECT state,attempts,started FROM crew_sync WHERE day=date('now')").first();
         requireValue(run?.state==='failed' && run.attempts<6 && Date.now()/1000-run.started>=120,409,'No failed report is ready to retry. Check the daily status.');
         return reply({queued:true},202);
+      }
+      if(action==='connections') {
+        const boardCheck=await promoterApplications(env).then(()=>true,()=>false);
+        const [reports,people,checks,queues]=await db.batch([
+          db.prepare('SELECT day,state,detail,finished FROM crew_sync ORDER BY day DESC LIMIT 2'),
+          db.prepare(`WITH roster AS (SELECT email FROM crew_users UNION SELECT email FROM crew_invites
+            UNION SELECT email FROM crew_fixr_reps WHERE event='NIGHT_SHIFT')
+            SELECT a.email,b.email IS NOT NULL registered,r.sold fixr,l.sold dashboard,r.reported_at,
+              b.sold lifetime,p.starter_active ready,c.id IS NOT NULL corrected,
+              (SELECT name FROM crew_milestones WHERE tickets<=b.sold ORDER BY tickets DESC LIMIT 1) tier
+            FROM roster a LEFT JOIN crew_balance b ON b.email=a.email
+            LEFT JOIN crew_fixr_reps r ON r.email=a.email AND r.event='NIGHT_SHIFT'
+            LEFT JOIN crew_links l ON l.user=a.email AND l.event='NIGHT_SHIFT'
+            LEFT JOIN crew_ticket_perks p ON p.email=a.email
+            LEFT JOIN crew_corrections c ON c.email=a.email AND c.expired IS NULL AND c.source=r.sold AND c.sold=l.sold
+            ORDER BY r.sold DESC,a.email`),
+          db.prepare('SELECT service,checked,state FROM crew_health'),
+          db.prepare(`SELECT (SELECT count(*) FROM crew_sheet_access) sheet,
+            (SELECT max(sent_at) FROM crew_mail) accepted,
+            (SELECT max(attempted) FROM crew_invite_delivery WHERE state='sent') invited,
+            (SELECT count(*) FROM crew_invite_delivery WHERE state IN ('failed','unconfirmed')) inviteIssues,
+            (SELECT count(*) FROM crew_mail WHERE receipt IS NULL) mail,
+            (SELECT count(*) FROM crew_sale_alerts WHERE message_id IS NULL) sales,
+            (SELECT count(*) FROM crew_help h LEFT JOIN crew_help_delivery d ON d.id=h.id WHERE d.gmail_id IS NULL) support,
+            (SELECT count(*) FROM board_exports WHERE retry_after>0) retries,
+            (SELECT count(*) FROM entries e WHERE NOT EXISTS(SELECT 1 FROM board_exports x WHERE x.kind='submission' AND x.source=CAST(e.id AS TEXT) AND x.state='saved')) forms,
+            (SELECT count(*) FROM crew_payouts p WHERE NOT EXISTS(SELECT 1 FROM board_exports x WHERE x.kind='payout' AND x.source=p.id AND x.state=CASE WHEN p.status='pending' AND p.bank IS NULL THEN 'cancelled' ELSE p.status END)) payouts`)
+        ]);
+        return reply({reports:reports.results,people:people.results,checks:checks.results,queues:queues.results[0],
+          resend:Boolean(env.RESEND_API_KEY),browser:Boolean(env.FIXR_BROWSERBASE),boards:boardCheck,
+          now:Math.floor(Date.now()/1000)});
       }
       if (action==='payouts') {
         const [requests,health]=await db.batch([
@@ -400,7 +435,7 @@ export async function handleCrew(request,env,ctx) {
       const email=normalEmail(data.email);
       requireValue(emailOK(email),400,'Enter a valid email address.');
       await limitAttempts(db,'password-reset-request:'+(request.headers.get('CF-Connecting-IP') || 'local'));
-      await passwordMailTask(ctx,startPasswordReset(env,email));
+      await passwordMailTask(ctx,startPasswordReset(env,email),db,'reset');
       return reply({message:'If an account exists for that email, you’ll receive a reset link. Check your inbox and spam folder.'},202);
     }
     if(path==='password-reset/complete') {
@@ -415,7 +450,7 @@ export async function handleCrew(request,env,ctx) {
         AND EXISTS(SELECT 1 FROM crew_password_resets WHERE token=? AND email=crew_users.email AND expires>unixepoch())`)
         .bind(salt,hash,reset.email,key).run();
       requireValue(updated.meta.changes,400,'This reset link is invalid or expired.');
-      if (promoterEmailEnabled(env)) await passwordMailTask(ctx,sendCrewPasswordEmail(env,reset.email));
+      if (promoterEmailEnabled(env)) await passwordMailTask(ctx,sendCrewPasswordEmail(env,reset.email),db,'changed');
       return reply({},200,{'Set-Cookie':cookie('',0)});
     }
     if(['register','login','payout'].includes(path)) {

@@ -52,6 +52,7 @@ const londonClock = new Intl.DateTimeFormat("sv-SE", {
 
 export default {
   async scheduled(event, env) {
+    await env.DB.prepare("INSERT OR REPLACE INTO crew_health VALUES('scheduler',unixepoch(),'running')").run();
     await Promise.all([syncFixrDaily(env,event.scheduledTime).finally(()=>sendCrewMail(env)), sendQueuedInvites(env), runScheduled(event, env), syncBoards(env), sendPromoterSaleAlerts(env), sendSupportNotifications(env),
       env.DB.prepare('DELETE FROM crew_password_resets WHERE expires<=unixepoch()').run()]);
   },

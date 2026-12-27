@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS crew_health (
+  service TEXT PRIMARY KEY, checked INTEGER NOT NULL, state TEXT NOT NULL
+);

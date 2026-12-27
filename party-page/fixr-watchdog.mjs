@@ -2,6 +2,8 @@ import {teamMailer} from './notifications.mjs';
 // Separate scheduled Worker. No public routes or browser credentials. Only read aggregate health data.
 export default {
   async scheduled(event,env) {
+    try { await env.DB.prepare("INSERT OR REPLACE INTO crew_health VALUES('monitor',unixepoch(),'running')").run(); }
+    catch { console.error('Monitor heartbeat unavailable'); }
     const day=new Date(event.scheduledTime).toISOString().slice(0,10);
     let issue;
     try {
