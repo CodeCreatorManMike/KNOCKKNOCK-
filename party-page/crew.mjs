@@ -200,7 +200,7 @@ export async function handleCrew(request,env,ctx) {
       const token=request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
       requireValue(token && await db.prepare('SELECT 1 FROM crew_sheet_access WHERE token=?').bind(await digest(token)).first(),403,'Sheet key required.');
       const {results}=await db.prepare(`WITH roster AS (
-        SELECT email FROM crew_users UNION SELECT email FROM crew_fixr_reps WHERE event='NIGHT_SHIFT'
+        SELECT email FROM crew_users UNION SELECT email FROM crew_invites UNION SELECT email FROM crew_fixr_reps WHERE event='NIGHT_SHIFT'
       )
       SELECT a.email,r.rep_id id,r.sold fixr,l.sold live,l.settled,
         coalesce(b.sold,0)-coalesce(l.sold,0) other,b.email is not null registered,
@@ -311,8 +311,11 @@ export async function handleCrew(request,env,ctx) {
           h.invited,h.invitations,h.activated,d.attempted,i.email IS NOT NULL AS has_link,
           CASE WHEN d.state='sending' AND d.attempted<unixepoch()-300 THEN 'unconfirmed' ELSE d.state END AS delivery,
           CASE WHEN i.token=d.issued_token AND d.expires<=unixepoch() THEN 1 ELSE 0 END AS expired,
-          COALESCE(h.last_login,(SELECT MAX(expires)-604800 FROM crew_sessions WHERE user=roster.email)) AS last_login
+          COALESCE(h.last_login,(SELECT MAX(expires)-604800 FROM crew_sessions WHERE user=roster.email)) AS last_login,
+          p.starter_active, r.rep_id IS NOT NULL AS matched
           FROM (SELECT email FROM crew_invites UNION SELECT email FROM crew_users UNION SELECT email FROM crew_invite_delivery) roster
+          LEFT JOIN crew_ticket_perks p ON p.email=roster.email
+          LEFT JOIN crew_fixr_reps r ON r.email=roster.email AND r.event='NIGHT_SHIFT'
           LEFT JOIN crew_invite_delivery d ON d.email=roster.email
           LEFT JOIN crew_invites i ON i.email=roster.email
           LEFT JOIN crew_users u ON u.email=roster.email
