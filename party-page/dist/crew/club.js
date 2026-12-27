@@ -165,7 +165,10 @@ function renderProgress(previous) {
   const milestones=account.tiers.map((tier,index)=>({...tier,art:tierArt[index]}));
   const current = milestones.findLast(milestone => milestone.count <= sold);
   const next = milestones.find(milestone => milestone.count > sold);
-  if (sold !== previous) fillCup(sold, sold > (previous ?? 0));
+  const goal = next?.count ?? milestones.at(-1).count;
+  const floor = current?.count ?? 0;
+  const cupLevel = next ? 100 * (sold-floor) / (goal-floor) : 100;
+  if (sold !== previous) fillCup(cupLevel, sold > (previous ?? 0));
   const reported = account.salesReported;
   $('count').textContent = reported ? sold : '—';
   $('sales-source').textContent = reported
@@ -195,7 +198,6 @@ function renderProgress(previous) {
     $('tier-settled').textContent = 'Waiting for confirmed sales';
     $('next-description').textContent = 'Your progress will update once the team records your FIXR totals.';
   }
-  const goal = next?.count ?? milestones.at(-1).count;
   const progress = Math.min(goal, sold);
   document.querySelector('.scorecard').style.setProperty('--level', (progress / goal * 100) + '%');
   const meter = document.querySelector('.meter');
@@ -203,6 +205,7 @@ function renderProgress(previous) {
   meter.setAttribute('aria-valuemax', goal);
   meter.setAttribute('aria-valuenow', progress);
   $('meter-goal').textContent = goal + ' tickets';
+  $('cupman').setAttribute('aria-label',sold+' tickets sold. '+(next?remaining+' to '+next.name:'Top tier reached'));
   $('badge-count').textContent = reported ? milestones.filter(m => sold >= m.count).length + ' of ' + milestones.length + ' unlocked' : 'Awaiting sales';
   let bonuses = 0;
   $('badges').replaceChildren(...milestones.map(m => {
@@ -240,6 +243,10 @@ function renderTicketPerks(data) {
   $('starter-ticket-status').textContent = perk.starter_active
     ? 'Send your code to anyone. They enter it at FIXR checkout for Night Shift. It covers up to two tickets total.'
     : 'Your two tickets are reserved. Wait until your code is marked ready before sharing it.';
+  if(perk.redeemed) {
+    $('starter-ticket-label').textContent='Both tickets claimed';
+    $('starter-ticket-status').textContent='Your two free tickets have been used. Sell 10 tickets to unlock your extra ticket.';
+  }
   const goal = Number($('bonus-ticket-progress').max);
   const progress = unlocked ? goal : Math.min(goal,sold);
   const remaining = goal - progress;
@@ -264,7 +271,7 @@ function renderTicketPerks(data) {
       $(kind + '-ticket-copy-status').textContent = '';
       codeField.textContent = code || '';
     }
-    $(kind + '-ticket-share').hidden = !code;
+    $(kind + '-ticket-share').hidden = !code || (kind==='starter' && Boolean(perk.redeemed));
   }
 }
 for (const kind of ['starter', 'bonus']) {

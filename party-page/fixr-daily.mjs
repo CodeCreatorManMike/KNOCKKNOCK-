@@ -1,4 +1,4 @@
-import {browserReport} from './fixr-browser.mjs';
+import {browserReport,provisionStarters} from './fixr-browser.mjs';
 import {saveFixrReport} from './crew.mjs';
 import {readFixrReport} from './dist/crew/fixr-report.js';
 
@@ -90,5 +90,33 @@ export async function syncFixrDaily(env, scheduledTime, manual=false) {
       db.prepare(`INSERT OR IGNORE INTO crew_mail(id,subject,body) VALUES(?,?,?)`).bind('failure-'+day+'-'+lease.attempts,
         'Night Shift sales refresh failed',day+' · Attempt '+lease.attempts+' · '+detail+'\nhttps://knockknockox.com/crew/admin.html?page=promoters')
     ]);
+  }
+}
+
+export async function syncStarters(env,scheduledTime) {
+  const now=new Date(scheduledTime);
+  if(now.getUTCHours()<8 || now.getUTCMinutes()%15 || now.getTime()>=Date.parse('2027-02-13T00:00:00Z')) return;
+  const db=env.DB;
+  const {results}=await db.prepare(`SELECT p.email,p.starter_code FROM crew_starter_queue q
+    JOIN crew_ticket_perks p USING(email) JOIN crew_users u USING(email)
+    WHERE p.starter_active=0 AND NOT EXISTS (SELECT 1 FROM crew_redeemed_starters WHERE code=p.starter_code) ORDER BY q.created LIMIT 2`).all();
+  if(!results.length) return;
+  const day=now.toISOString().slice(0,10);
+  const claim=await db.prepare("INSERT OR IGNORE INTO delivery VALUES(?,'running',unixepoch())").bind('starters-'+day).run();
+  if(!claim.meta.changes) return;
+  try {
+    const verified=await provisionStarters(JSON.parse(env.FIXR_BROWSERBASE),results);
+    for(const row of results) {
+      if(!verified.includes(row.starter_code)) continue;
+      await db.batch([
+        db.prepare('UPDATE crew_ticket_perks SET starter_active=1 WHERE email=? AND starter_code=?').bind(row.email,row.starter_code),
+        db.prepare('DELETE FROM crew_starter_queue WHERE email=?').bind(row.email)
+      ]);
+    }
+    if(verified.length!==results.length) throw Error('Review starter codes');
+    await db.prepare("UPDATE delivery SET state='done' WHERE key=?").bind('starters-'+day).run();
+  } catch {
+    await db.prepare("INSERT OR IGNORE INTO crew_mail(id,subject,body) VALUES(?,?,?)")
+      .bind('starter-error-'+day,'FIXR starter codes need review','Check pending promoter codes in Backstage. The next daily run will recheck them.').run();
   }
 }

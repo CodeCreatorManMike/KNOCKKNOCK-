@@ -514,9 +514,10 @@ export async function handleCrew(request,env,ctx) {
       ]);
       const assets=await db.prepare('SELECT event,event_name,title,kind,content FROM ops_assets WHERE visible=1 ORDER BY event_name,title').all();
       const perk=await db.prepare(`SELECT starter_code, starter_active,
+        EXISTS(SELECT 1 FROM crew_redeemed_starters WHERE code=starter_code) AS redeemed,
         CASE WHEN bonus_active=1 AND unlocked=1 THEN bonus_code END AS bonus_code, unlocked
         FROM crew_ticket_perks WHERE email=?`).bind(email).first();
-      const salesReported = events.results.length > 0 && events.results.every(event => event.revision > 0);
+      const salesReported = events.results.length > 0 && events.results.some(event => event.revision > 0 || event.sold > 0);
       const {available,confirmed,earned}=balance.results[0];
       return reply({email,salesReported,events:events.results,assets:assets.results,perk,tiers:tiers.results,
         available:Math.max(0,available),confirmed,earned,payouts:payouts.results});

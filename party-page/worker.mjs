@@ -1,6 +1,6 @@
 import { handleCrew, sendQueuedInvites } from './crew.mjs';
 import { sendCrewMail } from './notifications.mjs';
-import { syncFixrDaily } from './fixr-daily.mjs';
+import { syncFixrDaily, syncStarters } from './fixr-daily.mjs';
 import { syncBoards } from './site-export.mjs';
 import { runScheduled, sendPromoterSaleAlerts, sendSupportNotifications } from "./notifications.mjs";
 import survey from "./dist/survey.json" with { type: "json" };
@@ -53,7 +53,7 @@ const londonClock = new Intl.DateTimeFormat("sv-SE", {
 export default {
   async scheduled(event, env) {
     await env.DB.prepare("INSERT OR REPLACE INTO crew_health VALUES('scheduler',unixepoch(),'running')").run();
-    await Promise.all([syncFixrDaily(env,event.scheduledTime).finally(()=>sendCrewMail(env)), sendQueuedInvites(env), runScheduled(event, env), syncBoards(env), sendPromoterSaleAlerts(env), sendSupportNotifications(env),
+    await Promise.all([syncFixrDaily(env,event.scheduledTime).then(()=>syncStarters(env,event.scheduledTime)).finally(()=>sendCrewMail(env)), sendQueuedInvites(env), runScheduled(event, env), syncBoards(env), sendPromoterSaleAlerts(env), sendSupportNotifications(env),
       env.DB.prepare('DELETE FROM crew_password_resets WHERE expires<=unixepoch()').run()]);
   },
   async fetch(request, env, ctx) {

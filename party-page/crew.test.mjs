@@ -51,7 +51,7 @@ function setup(t) {
   const sqlite = new DatabaseSync(':memory:');
   t.after(() => sqlite.close());
   sqlite.exec(schema);
-  for (const file of ['crew-health.sql','crew-rewards.sql','crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql','crew-ticket-perks.sql','crew-password-reset.sql','crew-fixr-reps.sql','crew-sales-sheet.sql']) {
+  for (const file of ['crew-health.sql','crew-starters.sql','crew-rewards.sql','crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql','crew-ticket-perks.sql','crew-password-reset.sql','crew-fixr-reps.sql','crew-sales-sheet.sql']) {
     sqlite.exec(readFileSync(new URL(file, import.meta.url), 'utf8'));
   }
   const env = {
@@ -531,4 +531,11 @@ test('connections require admin access and distinguish matched sales from missin
   assert.equal(data.people[0].dashboard,10);
   assert.equal(data.people[1].fixr,null);
   assert.equal(data.boards,false);
+});
+
+test('a new promoter receives one starter reservation and one provisioning job',async t=>{
+  const {sqlite,join}=setup(t);
+  await join(alice);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM crew_starter_queue WHERE email=?').get(alice).n,1);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM crew_ticket_perks WHERE email=?').get(alice).n,1);
 });

@@ -151,3 +151,61 @@ export async function browserReport(config,known) {
     await releaseSession(config,session.id).catch(()=>{});
   }
 }
+
+// Only provision new, registered accounts. Recheck the entire list before
+// submitting so an interrupted save can be reconciled without a second grant.
+export async function provisionStarters(config,accounts) {
+  const session=await startSession(config);
+  let browser;
+  try {
+    browser=await connect(session);
+    const page=async expression=>(await browser.send('Runtime.evaluate',{expression,returnByValue:true})).result.value;
+    const wait=expression=>waitForPage(browser,expression);
+    await wait("document.body?.innerText.includes('Promo codes')");
+    const url=await page("[...document.links].find(a=>a.innerText==='Promo codes')?.href");
+    if(url!==overview.replace('/reps/overview','/promo-codes')) throw Error('Wrong event');
+    await browser.send('Page.navigate',{url});
+    const read=async()=>{
+      await wait("document.body.innerText.includes('New promo code') && document.body.innerText.includes('Uncategorised')");
+      await page("(()=>{const s=document.querySelector('select');if(s&&s.value!=='100'){s.value='100';s.dispatchEvent(new Event('change',{bubbles:true}))}})()");
+      await wait("document.body.innerText.includes('KK-9582D30C4F')");
+      return page(`document.body.innerText.split('Uncategorised').slice(1).map(r=>r.trim().split(/\\s+/).slice(0,6))`);
+    };
+    let rows=await read();
+    const verified=[];
+    for(const {starter_code:code} of accounts) {
+      if(!/^KK-[A-F0-9]{10}$/.test(code) || rows.length>=100) throw Error('Review code inventory');
+      if(!rows.some(r=>r[0]===code)) {
+        await page("[...document.querySelectorAll('button,a')].find(a=>a.innerText==='New promo code').click()");
+        await wait("document.body.innerText.includes('Create promo code')");
+        const input=await page(`(()=>{
+          const fields=[...document.querySelectorAll('input')].filter(e=>e.type==='tel'||e.type==='text');
+          const select=document.querySelector('select');
+          if(fields.length!==8||!document.body.innerText.includes('NIGHT SHIFT (KNOCK KNOCK)'))return false;
+          const set=(el,value)=>{
+            el.focus();
+            Object.getOwnPropertyDescriptor(el.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype,'value').set.call(el,value);
+            el.dispatchEvent(new Event('input',{bubbles:true}));
+            el.dispatchEvent(new Event('change',{bubbles:true}));
+            el.blur();
+          };
+          const opt=[...select.options].find(o=>o.text==="THE PRE's (Early Bird)");
+          if(!opt)return false;
+          set(select,opt.value);
+          const values=['2','2','${code}','0',new Date().toISOString().slice(0,10),'00:00','2027-02-12','23:59'];
+          fields.forEach((el,i)=>set(el,values[i]));
+          return fields.every((el,i)=>el.value===values[i]);
+        })()`);
+        if(!input) throw Error('Invalid starter form');
+        await wait("document.body.innerText.includes('£0.00')");
+        await page("[...document.querySelectorAll('button')].find(a=>a.innerText==='Create promo code').click()");
+        rows=await read();
+      }
+      if(rows.some(r=>r[0]===code && r.slice(1).join('|')==='£0.00|£0.00|2|0|active')) verified.push(code);
+    }
+    return verified;
+  } finally {
+    browser?.close();
+    await releaseSession(config,session.id).catch(()=>{});
+  }
+}
