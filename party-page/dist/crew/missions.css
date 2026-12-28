@@ -17,20 +17,8 @@
 .engagement summary{padding:.8rem 0}
 .engagement details,.engagement article,.engagement fieldset,.engagement aside,.engagement .night-card{min-width:0;padding:.9rem;border:2px solid #211b19;border-radius:14px;margin:.8rem 0;background:#fff9eb}
 .engagement .complete{background:#e4efdb}
-.engagement .mission-list,.engagement .academy{box-shadow:4px 4px #211b19}
 .engagement .mission-list{background:#ffefb9}
-.engagement .academy{padding:0;overflow:hidden}
-.engagement .academy>summary{display:flex;align-items:center;flex-wrap:wrap;gap:1rem;padding:1rem;background:#f8c9d6;list-style:none}
-.engagement .academy>summary::-webkit-details-marker{display:none}
-.engagement .academy>summary span{flex:1 1 180px}
-.engagement .academy>summary strong{display:block;font:900 1.5rem Georgia,serif;text-transform:uppercase}
-.engagement .academy>summary b{background:#211b19;color:white;padding:.65rem;border-radius:8px}
 .engagement small{display:block;line-height:1.6}
-.engagement .academy-body{padding:1rem;border-top:2px solid}
-.engagement .academy-body:before{content:"";display:block;height:14px;margin:-1rem -1rem 1rem;background:repeating-conic-gradient(#211b19 0% 25%,#fff9eb 0% 50%) 0 0/28px 28px}
-.engagement .speech{border-radius:18px 18px 18px 3px;background:#e2f0f5}
-.engagement .speech[open]{background:white}
-.engagement .speech small{color:#97111e;text-transform:uppercase}
 .engagement aside,.engagement .night-card{background:#ffefb9}
 .engagement .night-card strong{font:900 1.6rem Georgia,serif;color:#a81622}
 .engagement dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:.5rem}
@@ -46,68 +34,28 @@
 .engagement .badge-state{display:inline-block;margin:.25rem}
 @media(prefers-reduced-motion:no-preference){.engagement .pop{animation:mission-pop .25s ease-out}}
 @keyframes mission-pop{from{transform:translateY(5px);opacity:.6}}
-@media(max-width:520px){.engagement .academy>summary img{width:58px}.engagement .mission-row label{width:100%}.engagement .panel{padding:.7rem}.engagement h1{font-size:2.3rem}}
 
 /* Keep the sales dashboard and engagement shortcuts within reach on phones. */
 .crew-shortcuts{display:flex;flex-wrap:wrap;gap:.75rem}
 .crew-shortcuts .missions-shortcut{background:var(--yellow);color:var(--black);border:var(--stroke)}
-#missions,.academy-body,#assign{scroll-margin-top:1rem}
 #missions h2{font-size:clamp(2rem,5vw,3.1rem);letter-spacing:-.055em}
 .engagement .list-tools{margin:.5rem 0;justify-content:space-between}
 .engagement .list-tools button{font-size:.9rem;padding:.4rem .65rem}
-.engagement .mission-list>summary{display:grid;grid-template-columns:1fr auto;gap:.25rem .5rem;align-items:center;list-style:none;padding:0}
-.engagement .mission-list>summary::-webkit-details-marker{display:none}
-.mission-list>summary small{font-weight:400;grid-column:1}
-.mission-list>summary:after{content:'↓';font-size:1.25rem;text-align:right;grid-column:2;grid-row:1/3}
 .mission-list[open]>summary:after{content:'↑'}
-.engagement .mission-list>summary progress{grid-column:1/-1;margin:0;accent-color:var(--red)}
-.engagement .mission-group{border:0;padding:0;background:none}
-.engagement .mission-group>summary{font:900 1.25rem Georgia,serif;padding:.8rem .1rem}
-.engagement .mission-group article{margin:.5rem 0;padding:.75rem}
 .engagement .task-heading{display:flex;margin:0;gap:.65rem;align-items:center;min-height:44px}
 .engagement .task-heading strong{flex:1;min-width:0;line-height:1.25}
 .engagement .task-heading input{flex:none;margin:0;min-width:28px;min-height:28px}
 .engagement .task-heading:has(input){cursor:pointer}
 .engagement .task-heading:has(input) strong{cursor:pointer}
 .engagement .task-heading+small{font-size:.84rem;color:#5e4c45}
-.engagement .mission-group article details{margin:.5rem 0 0;padding:.1rem .65rem;background:white}
-.engagement .mission-group article details>summary{padding:.6rem 0}
-.engagement .training-steps{gap:.4rem}
-.engagement .training-steps button{margin:0;flex:1 1 auto}
-.engagement .training-steps button[aria-pressed=true]{background:#ad1527}
-.engagement .academy>summary b{display:flex;justify-content:space-between;align-items:center;gap:.7rem}
-.engagement .academy[open]>summary b span{transform:rotate(180deg)}
-.engagement .academy>summary b span{flex:none}
-.engagement .academy-body .training-steps+progress{margin:.5rem 0}
-.engagement .academy-body [data-panel]>h3:first-child{margin-top:.65rem}
-.engagement .academy-body .speech summary{padding:.3rem 0}
-.engagement .academy-body .speech{padding:.8rem 1rem}
-.engagement .academy-body [data-search]{flex:2 1 12rem}
-.engagement .academy-body [data-filter]{flex:1 1 8rem}
-.engagement .academy-body fieldset legend{font-weight:bold;padding:.25rem;line-height:1.35}
-.engagement .academy-body .primary{width:100%}
 @media(max-width:650px){
   .crew-shortcuts{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
   .crew-shortcuts .primary{font-size:.94rem;min-height:50px;padding:.65rem .4rem;text-align:center;line-height:1.25;width:100%}
   .crew-shortcuts .primary span{display:none}
   .engagement .list-tools{gap:.5rem}
   .engagement .mission-list{padding:.75rem}
-  .engagement .academy>summary{display:grid;grid-template-columns:58px minmax(0,1fr);padding:.85rem;gap:.7rem}
-  .engagement .academy>summary strong{font-size:1.23rem;line-height:1.05;margin:.2rem 0}
-  .engagement .academy>summary b{grid-column:1/-1}
-  .engagement .academy-body{padding:.75rem}
-  .engagement .academy-body:before{margin:-.75rem -.75rem .75rem}
-  .engagement .training-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-  .engagement .training-steps button{font-size:.84rem;padding:.45rem .25rem;line-height:1.25;height:100%}
   .engagement .task-heading{gap:.45rem}
   .engagement .task-heading strong{font-size:.98rem}
-  .engagement .mission-group article{padding:.55rem}
-  .engagement .mission-group article details>summary{font-size:.95rem}
-  .engagement .mission-group article details button{width:100%}
-  .engagement .academy-body .speech button{width:100%}
-  .engagement .academy-body dl{grid-template-columns:1fr;gap:.25rem}
-  .engagement .academy-body dd{margin-bottom:.55rem}
-  .engagement .academy-body aside{padding:.75rem}
   .engagement input:not([type=checkbox]),.engagement select,.engagement textarea{font-size:16px}
   .engagement .panel{min-width:0;padding:.8rem}
   .engagement .panel summary{overflow-wrap:anywhere}
@@ -120,3 +68,16 @@
   #workspace .heading h1{font-size:clamp(1.85rem,8vw,2.6rem);line-height:1.08;overflow-wrap:anywhere}
   #workspace .inline-form label,#workspace .inline-form input{min-width:0;max-width:100%}
 }
+.engagement .mission-list,.engagement .night-guide{padding:1rem;border:var(--stroke);border-radius:16px;margin:1rem 0;box-shadow:4px 4px var(--black)}
+.engagement .mission-list{background:#fff1bb}
+.engagement .mission-list article{padding:.55rem .8rem;margin:.55rem 0}
+.engagement .mission-list details{padding:0 .65rem;margin:.45rem 0;background:transparent;border:0}
+.engagement .mission-list summary{padding:.65rem 0}
+.engagement .night-guide{background:var(--blue);position:relative}
+.engagement .night-guide>img{position:absolute;top:.6rem;right:.6rem;width:60px}
+.engagement .night-guide h3{margin:0 65px 1.3rem 0;font-size:1.6rem;letter-spacing:-.04em}
+.engagement .night-guide dl{grid-template-columns:5rem minmax(0,1fr);gap:.65rem}
+.engagement .night-guide details{padding:0 .75rem;margin:0}
+.engagement .night-guide summary{padding:.65rem 0}
+.engagement .night-guide p{font-size:.95rem}
+@media(max-width:400px){.engagement .night-guide,.engagement .mission-list{padding:.8rem}.engagement .night-guide h3{font-size:1.35rem}}

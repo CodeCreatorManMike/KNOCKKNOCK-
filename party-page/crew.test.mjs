@@ -605,7 +605,7 @@ test('engagement is private, reversible and independent of sales and commissions
   assert.equal(score(),25);
   assert.ok(!Object.hasOwn(start,'lifetime')&&!Object.hasOwn(start,'leaderboard')&&!Object.hasOwn(start,'badges'));
   assert.ok(!Object.hasOwn(start.training,'xp')&&start.tasks.every(m=>!Object.hasOwn(m,'xp')));
-  assert.equal(start.tasks.length,11);
+  assert.equal(start.tasks.length,10);
   assert.equal(start.sales.faq[0][1],'Friday, 12 February 2027');
   assert.ok(start.sales.cards[6].response.includes('https://fixr.co/NIGHT_SHIFT'));
   assert.equal((await request({event:'other'})).status,403);

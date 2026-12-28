@@ -63,7 +63,7 @@ async function reconcile(db,email){
     SELECT email,id,scope,'',title,mode,xp,'approved' FROM mission_automatic WHERE email=?`,email);
 }
 function opportunities(missions,history,now){
-  return missions.filter(m=>m.mode!=='sales'||m.verified>=m.minimum_sales).map(m=>{
+  return missions.filter(m=>m.mode!=='training'&&(m.mode!=='sales'||m.verified>=m.minimum_sales)).map(m=>{
     const key=period(m.frequency,now);
     const records=history.filter(h=>h.mission===m.id&&h.event===m.scope);
     const record=records.find(h=>h.period===key);
@@ -105,7 +105,7 @@ async function state(db,email,selected){
   const trainingMission=tasks.find(m=>m.id==='talk-v1');
   const trainingAward=history.find(h=>h.mission==='talk-v1'&&h.status==='approved');
   return {event:current,events:events.map(({id,name})=>({id,name})),link,qr:qrImage(link),tasks:visible,
-    recent:history.filter(h=>h.status==='approved').slice(0,5).map(({title,updated})=>({title,updated})),
+    recent:history.filter(h=>h.mode!=='training'&&h.status==='approved').slice(0,5).map(({title,updated})=>({title,updated})),
     reminders:preferences?.reminders||'off',sales,training:{...training,step:training?.step||1,answers:training?.answers||0,
       enabled:Boolean(trainingAward||trainingMission&&trainingMission.status!=='upcoming'&&trainingMission.status!=='expired'),questions:questions.map(([question,options])=>({question,options}))}};
 }
