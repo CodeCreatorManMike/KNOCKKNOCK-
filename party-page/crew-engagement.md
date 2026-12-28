@@ -21,7 +21,7 @@ npx wrangler d1 execute DB --remote --file party-page/crew-engagement.sql
 npx wrangler deploy --keep-vars
 ```
 
-Check Mission Control, a promoter account, an assigned event, the quiz and the ledger. Verify the scheduled job and the mail provider using a consenting test inbox. For a rollback, restore the preceding Worker version and keep the additive tables and triggers so engagement records remain intact.
+Check Backstage, a promoter account, an assigned event, the quiz and the ledger. Verify the scheduled job and the mail provider using a consenting test inbox. For a rollback, restore the preceding Worker version and keep the additive tables and triggers so engagement records remain intact.
 
 ## Operating notes
 
@@ -29,7 +29,7 @@ Check Mission Control, a promoter account, an assigned event, the quiz and the l
 - Only assigned events from crew_links are available. A FIXR organiser reference is not a personal sharing URL. Assign personal links through Backstage. The QR image is generated locally by the Worker. The existing FIXR feed currently imports Night Shift. Further events need their own verified rep feed in crew_fixr_reps for automatic sales awards.
 - Account registration counts as profile setup. Rep activation requires evidence. Sales milestones use raw FIXR counts, not spreadsheet corrections. The first sale is enabled. Create further milestones with a minimum verified sales count. The quiz is a single account-level award for version 1. The default is 50 XP. XP is independent of monetary rewards.
 - Mission periods start at midnight in London. Weeks start Monday. The first occurrence of a repeated autumn time is used and nonexistent spring times are rejected. Expired items remain in the library with history. Archive or unpublish with a reason. Duplicate a mission to change its verification or scope. Countdown templates need explicit publication. Only use the supplied designs for Night Shift.
-- Evidence images are stored privately in D1. Browser uploads are resized to JPEG. The API accepts PNG and JPEG up to 500 KB. Provide an evidence URL if needed. Admins review submissions in Mission Control. Set an evidence retention policy before production. There is no automated deletion.
+- Evidence images are stored privately in D1. Browser uploads are resized to JPEG. The API accepts PNG and JPEG up to 500 KB. Provide an evidence URL if needed. Admins review submissions on the promoter profile. Set an evidence retention policy before production. There is no automated deletion.
 - Leaderboards default to off. They show the top 50 using application names or anonymous labels. Reminders default to off. Daily and Monday weekly digests run at 10:00 London time using the configured promoter sender. No automatic WhatsApp sends. A failed or unconfirmed delivery can be checked in the scheduled Worker logs.
 - The global playbook supplies defaults. Saving an event playbook stores an event-specific copy. Check the date, venue, music, dress code and factual FAQ before publishing. Unconfirmed details stay marked for team confirmation. Use the admin preview to inspect the copy. Personal links only resolve for the authenticated promoter.
 - The ledger is authoritative. Current status, rankings, achievement thresholds and activity summaries are derived from stored records. Concurrent writes use unique occurrence keys and revision checks. The admin report loads the current roster and historical engagement records into memory. Review performance before scaling to substantially larger rosters.

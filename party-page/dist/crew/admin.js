@@ -1,4 +1,3 @@
-import { missionControl } from './mission-control.js?v=1';
 import {readFixrReport,readCorrections} from './fixr-report.js?v=sales-1';
 const $=id=>document.getElementById(id), view=$('view');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -18,6 +17,25 @@ const tier=email=>{
   const label=profile?.matched||sold ? sold+' tickets · '+(tier?.name||'New recruit') : 'Awaiting FIXR match';
   return {sold,label,level:1+overview.tiers.filter(x=>sold>=x.tickets).length};
 };
+async function reviewSubmissions(email){
+ const {pending}=await api('missions',{action:'pending',email});
+ for(const item of pending){
+   const section=document.createElement('section');
+   section.className='panel engagement';
+   section.innerHTML=`<h2>${esc(item.title)} · ${item.xp} XP</h2>
+     <p>${esc(item.notes)}</p>
+     ${item.url?`<a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">View evidence ↗</a>`:''}
+     ${item.image?`<img src="${esc(item.image)}" alt="Submitted evidence">`:''}
+     <form id="review-${item.id}">${input('Reason for decision','reason','','text','required maxlength="500"')}
+       <button class="primary" value="approve">Approve</button> <button value="reject">Reject</button></form>`;
+   view.querySelector('.grid').after(section);
+   form('review-'+item.id,async ({reason},event)=>{
+     await api('missions',{action:event.submitter.value,id:item.id,revision:item.revision,reason});
+     await promoters();
+     $('message').textContent='Review saved.';
+   });
+ }
+}
 async function promoters(){
  const [r,o]=await Promise.all([api('promoters'),op('overview')]);roster=r.promoters;overview=o;
  const email=p.get('email'),member=roster.find(x=>x.email===email);
@@ -61,11 +79,12 @@ async function promoters(){
    }catch(error){$('message').textContent=error.message;}
    finally{e.submitter.disabled=false;}
  };
+ if(member.review_pending)await reviewSubmissions(email);
  form('starter-code',async(d,e)=>{await api('ticket-perk-save',{email,kind:'starter',active:e.submitter.value==='1'});await promoters();});
  if(perks.unlocked)form('bonus-code',async d=>{await api('ticket-perk-save',{email,kind:'bonus',code:d.code,active:true});await promoters();});
  form('assign',async d=>{const result=await api('assign',{...d,email});$('message').textContent=result.updated?'Link assigned to their dashboard.':'Link was not updated.';});return;}
  const filter=p.get('filter')||'all',activated=roster.filter(x=>x.status==='Activated').length, shown=roster.filter(x=>filter==='all'||(filter==='onboarded')===(x.status==='Activated'));
- view.innerHTML=head('PEOPLE','Promoters<span style="color:#e83c32">.</span>','Your crew, their progress and everything they need to sell.')+`<div class="grid"><a class="stat" href="?page=promoters"><span>All promoters</span><strong>${roster.length}</strong></a><a class="stat" href="?page=promoters&filter=onboarded"><span>Onboarded ↗</span><strong>${activated}</strong></a><a class="stat" href="?page=promoters&filter=pending"><span>Not onboarded ↗</span><strong>${roster.length-activated}</strong></a></div><section class="panel"><div class="toolbar"><h2>${filter==='all'?'All promoters':filter==='onboarded'?'Onboarded':'Not onboarded'}</h2><a href="?page=promoters">Show all</a></div><div class="list">${shown.map(m=>{const t=tier(m.email);return `<div class="row"><div><strong>${esc(m.email)}</strong><p class="muted">${esc(t.label)} · ${m.starter_active?'Code ready':'Code pending'}</p></div><span class="pill ${m.status==='Activated'?'good':''}">${m.status==='Activated'?'Onboarded':m.expired?'Invite expired':'Not onboarded'}</span><a href="?page=promoters&email=${encodeURIComponent(m.email)}">View profile →</a></div>`}).join('')||'<p class="muted">No promoters in this list yet.</p>'}</div></section><section class="panel"><h2>Invite a promoter</h2><p>Invitations last seven days. A new invitation replaces the previous link.</p><form id="invite" class="inline-form">${input('Email address','email','','email','required')}<button class="primary" name="send" value="yes">Email invitation</button><button class="secondary" name="send" value="no">Create link only</button></form><div id="invite-result"></div></section><section class="panel"><h2>Automatic tier thresholds</h2><p>Tier 1 · New recruit · 0 tickets</p>${o.tiers.map((tier,i)=>'<p>Tier '+(i+2)+' · '+esc(tier.name)+' · '+tier.tickets+' sales · +£'+tier.bonus/100+'</p>').join('')}<p>Bonus payments require verified paid tickets.</p></section><section class="panel"><h2>Promoter applications</h2><button id="applications" class="secondary">Load applications</button><div id="app-list" class="list"></div></section>`;
+ view.innerHTML=head('PEOPLE','Promoters<span style="color:#e83c32">.</span>','Your crew, their progress and everything they need to sell.')+`<div class="grid"><a class="stat" href="?page=promoters"><span>All promoters</span><strong>${roster.length}</strong></a><a class="stat" href="?page=promoters&filter=onboarded"><span>Onboarded ↗</span><strong>${activated}</strong></a><a class="stat" href="?page=promoters&filter=pending"><span>Not onboarded ↗</span><strong>${roster.length-activated}</strong></a></div><section class="panel"><div class="toolbar"><h2>${filter==='all'?'All promoters':filter==='onboarded'?'Onboarded':'Not onboarded'}</h2><a href="?page=promoters">Show all</a></div><div class="list">${shown.map(m=>{const t=tier(m.email);return `<div class="row"><div><strong>${esc(m.email)}</strong><p class="muted">${esc(t.label)} · ${m.starter_active?'Code ready':'Code pending'}${m.review_pending?' · Evidence to review':''}</p></div><span class="pill ${m.status==='Activated'?'good':''}">${m.status==='Activated'?'Onboarded':m.expired?'Invite expired':'Not onboarded'}</span><a href="?page=promoters&email=${encodeURIComponent(m.email)}">View profile →</a></div>`}).join('')||'<p class="muted">No promoters in this list yet.</p>'}</div></section><section class="panel"><h2>Invite a promoter</h2><p>Invitations last seven days. A new invitation replaces the previous link.</p><form id="invite" class="inline-form">${input('Email address','email','','email','required')}<button class="primary" name="send" value="yes">Email invitation</button><button class="secondary" name="send" value="no">Create link only</button></form><div id="invite-result"></div></section><section class="panel"><h2>Automatic tier thresholds</h2><p>Tier 1 · New recruit · 0 tickets</p>${o.tiers.map((tier,i)=>'<p>Tier '+(i+2)+' · '+esc(tier.name)+' · '+tier.tickets+' sales · +£'+tier.bonus/100+'</p>').join('')}<p>Bonus payments require verified paid tickets.</p></section><section class="panel"><h2>Promoter applications</h2><button id="applications" class="secondary">Load applications</button><div id="app-list" class="list"></div></section>`;
  view.insertAdjacentHTML('afterbegin',`<section class="panel"><h2>Night Shift · FIXR sales</h2>
    <p>Daily refresh from 08:00 UTC. Last report ${o.health.reported?new Date(o.health.reported*1000).toLocaleString('en-GB'):'pending'} · ${o.health.unmatched} selling reps awaiting a match · ${o.health.queued} queued emails (${o.health.retrying} retrying).</p>
    <p>Use the complete all-time report for a manual recovery.</p>
@@ -276,5 +295,5 @@ if(page==='connections'){
   window.addEventListener('online',refresh);
   window.addEventListener('offline',()=>{$('message').textContent='Offline. Results below are stale.';});
 }
-async function start(){try{await api('session');$('login').hidden=true;$('workspace').hidden=false;$('logout').hidden=false;document.querySelector(`[data-page="${['missions','connections','promoters','payouts','assets','djs','fans','venues'].includes(page)?page:'promoters'}"]`).classList.add('active');await ({missions:()=>missionControl(view,api),connections,promoters,payouts,assets:assetPage,djs:djPage,fans:fansPage,venues:venuePage}[page]||promoters)();}catch(err){if(!$('workspace').hidden){view.innerHTML='<section class="panel"><h2>Could not load this section</h2><p></p></section>';view.querySelector('p').textContent=err.message;}else $('message').textContent='';}}
+async function start(){try{await api('session');$('login').hidden=true;$('workspace').hidden=false;$('logout').hidden=false;document.querySelector(`[data-page="${['connections','promoters','payouts','assets','djs','fans','venues'].includes(page)?page:'promoters'}"]`).classList.add('active');await ({connections,promoters,payouts,assets:assetPage,djs:djPage,fans:fansPage,venues:venuePage}[page]||promoters)();}catch(err){if(!$('workspace').hidden){view.innerHTML='<section class="panel"><h2>Could not load this section</h2><p></p></section>';view.querySelector('p').textContent=err.message;}else $('message').textContent='';}}
 form('login',async d=>{await api('login',d);$('login').reset();await start();});$('logout').onclick=async()=>{try{await api('logout');$('workspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;view.replaceChildren();}catch(e){$('message').textContent=e.message;}};start();

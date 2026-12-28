@@ -1,6 +1,7 @@
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const date=t=>t?new Date(t*1000).toLocaleString('en-GB',{timeZone:'Europe/London',dateStyle:'medium',timeStyle:'short'}):'—';
 export const options=(values,selected)=>values.map(([key,label])=>`<option value="${esc(key)}" ${key===selected?'selected':''}>${esc(label)}</option>`).join('');
+const linkSetup='<p>Your personal link is missing. <a href="#fixr-setup">Get it in FIXR</a> and send it to the team to add to your profile.</p>';
 const missing='<p>Check the event details with the team. For your ticket link, <a href="#fixr-setup">open FIXR setup</a>.</p>';
 function share(value,label='Copy response'){
   if(!value)return missing;
@@ -14,7 +15,7 @@ export function cheatSheet(sales){
     <p data-empty hidden>No matches. Try another word or category.</p>
     ${sales.cards.map(c=>`<details class="speech" data-category="${esc(c.category)}" data-keywords="${esc(c.keywords)}">
       <summary><small>${esc(c.category)} · They say</small> ${esc(c.question||'Check event details with the team')}</summary>
-      <strong>You say</strong>${share(c.response)}<p><b>Tip</b> ${esc(c.tip)}</p></details>`).join('')}
+      <strong>You say</strong>${!c.response&&c.category==='Tickets'?linkSetup:share(c.response)}<p><b>Tip</b> ${esc(c.tip)}</p></details>`).join('')}
     <details><summary>Official event FAQ</summary><dl>${sales.faq.map(([key,value])=>`<dt>${esc(key)}</dt><dd>${esc(value||'Ask the team for confirmation.')}</dd>`).join('')}</dl></details>`;
 }
 export function filterCards(root){
@@ -36,7 +37,7 @@ function academy(data,step){
   const done=training.answers===7;
   const current=done?3:training.step-1;
   const pitch=share(sales.pitch,'Copy pitch');
-  const personal=link?`<button data-copy="${esc(link)}">Copy my FIXR link</button>`:missing;
+  const personal=link?`<button data-copy="${esc(link)}">Copy my FIXR link</button>`:linkSetup;
   const introduction=`<h3>Know the night.</h3><p>You can’t sell a night you don’t understand.</p>
     <div class="night-card"><strong>${esc(data.events.find(e=>e.id===data.event).name)}</strong>
     <dl>${sales.faq.filter(([key])=>['Date','Venue','Music','Dress code','Age restrictions','Concept','Organiser'].includes(key)).map(([key,value])=>`<dt>${esc(key)}</dt><dd>${esc(value||'Ask the team')}</dd>`).join('')}</dl></div>
@@ -53,12 +54,13 @@ function academy(data,step){
       <span><small>Sales Phase 01 · 2–3 min</small><strong>${done?'Talk the Talk':'Sales 01 — Talk the Talk.'}</strong>
       ${done?'Your pocket-sized sales playbook.':'Less selling. More inviting.'}<br>
       ${current} of 3 steps · ${done?'Completed · ':''}+${training.xp} XP</span>
-      <b>${done?'Open cheat sheet':'Continue training'}</b></summary>
+      <b>${done?'Open cheat sheet':'Continue training'} <span aria-hidden="true">↓</span></b></summary>
     <div class="academy-body">
-    ${done?`<h3>You’re ready to go.</h3><p>Now go make some moves. +${training.xp} Engagement XP</p>${personal}`:'<p>Know the night, know what to say and turn conversations into ticket sales.</p>'}
-    <div class="mission-row">${steps.map((name,i)=>`<button data-step="${i+1}" aria-pressed="${step===i+1}" ${i>=training.step?'disabled':''}>${i+1} ${name}</button>`).join('')}</div>
+    ${done?step===3?`<h3>You’re ready to go.</h3><p>Now go make some moves. +${training.xp} Engagement XP</p>`:'':'<p>Know the night, know what to say and turn conversations into ticket sales.</p>'}
+    <div class="mission-row training-steps">${steps.map((name,i)=>`<button data-step="${i+1}" aria-pressed="${step===i+1}" ${i>=training.step?'disabled':''}>${i+1} ${name}</button>`).join('')}</div>
     <progress value="${current}" max="3" aria-label="Training progress"></progress>
     <div data-panel>${panels[step-1]}</div>
+    ${done&&step===2?personal:''}
     ${step<3?`<button class="primary" data-step="${step+1}">Next · ${steps[step]}</button>`:''}
     </div></details>`;
 }
@@ -67,7 +69,8 @@ function task(m,data){
   const available=['open','reopened','rejected'].includes(m.status);
   const self=m.mode==='self';
   const label={self:'Self-reported',evidence:'Evidence required',sales:'FIXR verified',training:'Training',profile:'Account setup',library:'Asset library',link:'Personal link'}[m.mode];
-  const controls=self&&(done||available)?`<input type="checkbox" aria-label="${esc(m.title)}" data-check ${done?'checked':''}>`:
+  const toggle=self&&(done||available);
+  const controls=toggle?`<input type="checkbox" aria-label="${esc(m.title)}" data-check ${done?'checked':''}>`:
     done?'✓':m.status==='pending'?'Pending review':m.status==='upcoming'?'Upcoming':m.status==='expired'?'Expired':m.status==='capped'?'Limit reached':'';
   const proof=available&&m.mode==='evidence'?`<form data-proof>
     <label>Screenshot <input type="file" accept="image/png,image/jpeg" name="image"></label>
@@ -75,10 +78,10 @@ function task(m,data){
     <label>Notes <textarea name="notes" maxlength="1000"></textarea></label><button>Submit for review</button></form>`:'';
   const resource=m.resource?`<a href="${esc(m.resource)}" ${m.resource.startsWith('#')?'':'target="_blank" rel="noopener noreferrer"'}>Open resource ↗</a>
     ${m.resource.startsWith('/crew/')?`<a href="${esc(m.resource)}" download>Download</a>`:''}`:'';
-  const action=available&&m.mode==='link'?(data.link?'<button data-link>Open my FIXR link</button>':missing):
+  const action=available&&m.mode==='link'?(data.link?'<button data-link>Open my FIXR link</button>':linkSetup):
     available&&m.mode==='library'?'<button data-library>Explore campaign kits</button>':available&&m.mode==='training'?'<button data-training>Start training</button>':'';
   return `<article data-task="${esc(m.id)}" class="${done?'complete':''}">
-    <div class="mission-row">${controls}<strong>${esc(m.title)}</strong><b>+${m.xp} XP</b></div>
+    <${toggle?'label':'div'} class="task-heading">${controls}<strong>${esc(m.title)}</strong><b>+${m.xp} XP</b></${toggle?'label':'div'}>
     <small>${label} · ${esc(m.frequency)} ${done?' · '+date(m.updated):''} ${m.status==='upcoming'?' · Opens '+date(m.starts):''} ${m.ends?' · Due '+date(m.ends):''}</small>
     ${m.feedback?`<p>${esc(m.feedback)}</p>`:''}
     ${m.instructions||m.resource||m.message||proof||action?`<details><summary>${proof?'Submit evidence':'Mission details'}</summary>
@@ -93,13 +96,18 @@ function render(data,step){
   const current=data.tasks.filter(m=>m.status!=='upcoming');
   const groups=[...new Set(current.map(m=>m.category))];
   return `<h2>Your missions</h2><p>Small moves. Big nights. Complete your missions, earn XP and climb the ranks.</p>
-    <div class="mission-row"><button data-refresh>Refresh missions</button><strong>Lifetime · ${l.score} XP</strong>
-      ${data.events.length?`<label>Event <select data-event>${options(data.events.map(e=>[e.id,e.name]),data.event)}</select></label><b>Event · ${s.score} XP</b>`:''}</div>
-    <p>${l.verified} verified · ${l.self} self-reported · ${l.admin} admin · ${l.pending} pending</p>
-    <details class="mission-list"><summary>${completed} complete · ${relevant.length-completed} outstanding · ${available} XP available</summary>
-      <progress value="${relevant.length?Math.round(completed*100/relevant.length):0}" max="100" aria-label="Mission progress"></progress>
+    <div class="xp-ticket">
+      <div><small>Lifetime</small><strong>${l.score} <span>XP</span></strong></div>
+      <div><small>${esc(data.events.find(e=>e.id===data.event)?.name||'Event')}</small><strong>${data.event?s.score:'—'} <span>XP</span></strong></div>
+    </div>
+    <div class="mission-row xp-tools"><button data-refresh>Refresh <span aria-hidden="true">↻</span></button>
+      ${data.events.length>1?`<label>Event <select data-event>${options(data.events.map(e=>[e.id,e.name]),data.event)}</select></label>`:''}
+      <small>${l.verified} verified · ${l.self} self-reported · ${l.admin} admin · ${l.pending} pending</small></div>
+    <details class="mission-list"><summary><span>${completed} of ${relevant.length} complete</span><span>+${available} XP available</span>
+      <small>${relevant.length-completed} outstanding</small>
+      <progress value="${relevant.length?Math.round(completed*100/relevant.length):0}" max="100" aria-label="Mission progress"></progress></summary>
       ${data.tasks.some(m=>m.status==='upcoming')?'<h3>Upcoming missions</h3>'+data.tasks.filter(m=>m.status==='upcoming').map(m=>task(m,data)).join(''):''}
-      ${groups.map(group=>`<h3>${esc(group)}</h3>${current.filter(m=>m.category===group).map(m=>task(m,data)).join('')}`).join('')}
+      ${groups.map(group=>`<details class="mission-group" open><summary>${esc(group)}</summary>${current.filter(m=>m.category===group).map(m=>task(m,data)).join('')}</details>`).join('')}
       <h3>Recently completed</h3>${data.recent.map(m=>`<p>${esc(m.title)} · ${date(m.updated)}</p>`).join('')||'<p>Your first completed mission will appear here.</p>'}
       <h3>Achievements</h3>${data.badges.map(b=>`<span class="badge-state">${b.earned?'✓ ':''}${esc(b.name)} · ${b.threshold?b.threshold+' XP':'First mission'}</span>`).join('')}
       <label>Mission email reminders <select data-reminders>${options([['off','Off'],['daily','Daily'],['weekly','Weekly']],data.reminders)}</select></label>
@@ -124,11 +132,21 @@ export async function mountMissions(root,api){
   notice.setAttribute('role','status');
   root.replaceChildren(notice,body);
   let data,step,busy=false;
-  function notify(message){notice.textContent=message;notice.classList.remove('pop');void notice.offsetWidth;notice.classList.add('pop');}
+  let dismissal;
+  function notify(message,temporary=false){
+    clearTimeout(dismissal);
+    notice.textContent=message;
+    notice.classList.remove('pop');
+    if(!message)return;
+    void notice.offsetWidth;
+    notice.classList.add('pop');
+    if(temporary)dismissal=setTimeout(()=>{notice.textContent='';},2800);
+  }
   async function update(action={},message=''){
     if(busy)return;
     busy=true;
     const open=[...body.querySelectorAll('details[open]')].map(el=>el.dataset.academy!==undefined?'academy':el.closest('[data-task]')?.dataset.task||'list');
+    const closedGroups=[...body.querySelectorAll('.mission-group:not([open])')].map(el=>el.firstElementChild.textContent);
     const scroll=window.scrollY;
     try{
       const result=await api('missions',{event:data?.event,...action});
@@ -139,6 +157,7 @@ export async function mountMissions(root,api){
       for(const el of body.querySelectorAll('details')){
         if(open.includes(el.matches('.academy')?'academy':el.matches('.mission-list')?'list':el.closest('[data-task]')?.dataset.task))el.open=true;
       }
+      for(const group of body.querySelectorAll('.mission-group'))group.open=!closedGroups.includes(group.firstElementChild.textContent);
       if(action.action==='answer'){
         const {correct,tip}=data.feedback;
         message=(correct?'Spot on! ':'Try again. ')+tip;
@@ -146,10 +165,11 @@ export async function mountMissions(root,api){
         const feedback=document.createElement('p');feedback.setAttribute('role','status');feedback.textContent=message;
         body.querySelectorAll('fieldset')[action.question]?.append(feedback);
       }
-      if(action.step)body.querySelector('.academy')?.scrollIntoView({block:'start'});
+      if(action.step)body.querySelector('.academy-body')?.scrollIntoView({block:'start'});
       else if(action.action==='complete'&&action.id==='library')document.getElementById('scheme-title').scrollIntoView();
       else if(open.length)window.scrollTo(0,scroll);
-      notify(message);
+      notify(message,true);
+      if(!open.length&&!action.action&&location.hash==='#missions')root.scrollIntoView();
     }catch(error){
       notify(error.message);
       for(const input of body.querySelectorAll('[data-check]'))input.checked=input.closest('article').classList.contains('complete');
@@ -160,6 +180,11 @@ export async function mountMissions(root,api){
     return update({action:'complete',id:m.id,scope:m.scope,period:m.period,revision:m.revision,done:true,...extra},
       extra.done===false?'XP reversed.':m.mode==='evidence'?'Submitted for review.':'Nice one! +'+m.xp+' XP');
   };
+  body.addEventListener('toggle',e=>{
+    if(e.target.matches('.academy')&&e.target.open&&data?.training.answers===7&&step===2&&!busy){
+      e.target.querySelector('.academy-body').scrollIntoView({block:'start'});
+    }
+  },true);
   body.oninput=e=>{if(e.target.matches('[data-search],[data-filter]'))filterCards(body);};
   body.onchange=e=>{
     const el=e.target;

@@ -47,13 +47,14 @@ function localD1(sqlite) {
   };
 }
 
-function setup(t) {
+function setup(t,withMissions=true) {
   const sqlite = new DatabaseSync(':memory:');
   t.after(() => sqlite.close());
   sqlite.exec(schema);
   for (const file of ['finance-fixr.sql','crew-health.sql','crew-starters.sql','crew-rewards.sql','crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql','crew-ticket-perks.sql','crew-password-reset.sql','crew-fixr-reps.sql','crew-sales-sheet.sql']) {
     sqlite.exec(readFileSync(new URL(file, import.meta.url), 'utf8'));
   }
+  if(withMissions)sqlite.exec(readFileSync(new URL('./crew-engagement.sql',import.meta.url),'utf8'));
   const env = {
     DB: localD1(sqlite),
     CREW_PUBLIC_ORIGIN: origin,
@@ -574,7 +575,7 @@ test('a new promoter receives one starter reservation and one provisioning job',
 import {londonTime,period,sendMissionReminders} from './engagement.mjs';
 
 async function missionSetup(t){
-  const app=setup(t);
+  const app=setup(t,false);
   const {sqlite,join,event,call}=app;
   const migrate=()=>sqlite.exec(readFileSync(new URL('./crew-engagement.sql',import.meta.url),'utf8'));
   const a=await join(alice);
@@ -647,6 +648,8 @@ test('evidence is private and reviewed once, with audited reversals',async t=>{
   assert.equal((await request({...proof,image:'data:image/png;base64,AA=='})).status,400);
   assert.equal((await read(proof)).lifetime.pending,50);
   const pending=(await (await manage({})).json()).history[0];
+  assert.equal((await (await manage({action:'pending',email:alice})).json()).pending.length,1);
+  assert.equal((await (await manage({action:'pending',email:bob})).json()).pending.length,0);
   const review={id:pending.id,revision:pending.revision};
   assert.equal((await request({action:'evidence',...review})).status,400);
   assert.equal((await (await manage({action:'evidence',...review})).json()).notes,proof.notes);

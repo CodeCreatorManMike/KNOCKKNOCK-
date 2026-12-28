@@ -377,7 +377,8 @@ export async function handleCrew(request,env,ctx) {
           CASE WHEN d.state='sending' AND d.attempted<unixepoch()-300 THEN 'unconfirmed' ELSE d.state END AS delivery,
           CASE WHEN i.token=d.issued_token AND d.expires<=unixepoch() THEN 1 ELSE 0 END AS expired,
           COALESCE(h.last_login,(SELECT MAX(expires)-604800 FROM crew_sessions WHERE user=roster.email)) AS last_login,
-          p.starter_active, r.rep_id IS NOT NULL AS matched
+          p.starter_active, r.rep_id IS NOT NULL AS matched,
+          EXISTS(SELECT 1 FROM mission_progress WHERE email=roster.email AND status='pending') AS review_pending
           FROM (SELECT email FROM crew_invites UNION SELECT email FROM crew_users UNION SELECT email FROM crew_invite_delivery) roster
           LEFT JOIN crew_ticket_perks p ON p.email=roster.email
           LEFT JOIN crew_fixr_reps r ON r.email=roster.email AND r.event='NIGHT_SHIFT'

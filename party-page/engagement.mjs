@@ -201,7 +201,7 @@ async function management(db,d){
     all(db,'SELECT name FROM mission_categories ORDER BY name'),all(db,'SELECT * FROM mission_messages ORDER BY title'),
     all(db,'SELECT * FROM engagement_badges ORDER BY threshold'),one(db,"SELECT value FROM engagement_settings WHERE key='leaderboard'"),
     config(db),all(db,'SELECT * FROM mission_eligible'),all(db,'SELECT email,'+historyFields+' FROM mission_progress ORDER BY updated DESC,id DESC'),
-    all(db,'SELECT * FROM engagement_ledger ORDER BY id DESC'),all(db,`SELECT user email,l.event,l.sold,r.sold verified FROM crew_links l
+    all(db,'SELECT * FROM engagement_ledger ORDER BY id DESC'),all(db,`SELECT user email,l.event,l.sold,l.url,r.sold verified FROM crew_links l
     LEFT JOIN crew_fixr_reps r ON r.email=l.user AND r.event=l.event`)
   ]);
   const now=nowSeconds();
@@ -213,7 +213,7 @@ async function management(db,d){
     score.last=Math.max(score.last,...records.map(r=>r.updated));
     return {...person,...score,sold:assigned.reduce((s,r)=>s+r.sold,0),verifiedSales:assigned.reduce((s,r)=>s+(r.verified||0),0),
       starters:!work.some(m=>m.category==='Getting Started'&&m.status!=='approved'),
-      events:assigned.map(r=>({...r,...summary(entries,work,records,r.event)}))};
+      events:assigned.map(({url,...r})=>({...r,hasLink:Boolean(personal(url)),...summary(entries,work,records,r.event)}))};
   });
   const focus=people.find(p=>p.email===d.email)?.email;
   const reviewed=history.filter(h=>h.status==='pending'||h.email===focus);
@@ -274,6 +274,12 @@ function saveContent(d){
 }
 export async function adminMissions(db,actor,d){
   if(!d.action||d.action==='read')return management(db,d);
+  if(d.action==='pending'){
+    const pending=await all(db,`SELECT p.id,p.revision,p.xp,p.title,e.notes,e.url,e.image
+      FROM mission_progress p JOIN mission_evidence e ON e.progress=p.id AND e.revision=p.revision
+      WHERE p.email=? AND p.status='pending' ORDER BY p.updated`,d.email);
+    return {pending};
+  }
   if(d.action==='preview'){
     const event=d.event?await one(db,'SELECT * FROM crew_events WHERE id=?',d.event):{id:'',name:'Event'};
     check(event,'Select an existing event.');

@@ -47,3 +47,86 @@
 @media(prefers-reduced-motion:no-preference){.engagement .pop{animation:mission-pop .25s ease-out}}
 @keyframes mission-pop{from{transform:translateY(5px);opacity:.6}}
 @media(max-width:520px){.engagement .academy>summary img{width:58px}.engagement .mission-row label{width:100%}.engagement .panel{padding:.7rem}.engagement h1{font-size:2.3rem}}
+
+/* Keep the sales dashboard and engagement shortcuts within reach on phones. */
+.crew-shortcuts{display:flex;flex-wrap:wrap;gap:.75rem}
+.crew-shortcuts .missions-shortcut{background:var(--yellow);color:var(--black);border:var(--stroke)}
+#missions,.academy-body,#assign{scroll-margin-top:1rem}
+#missions h2{font-size:clamp(2rem,5vw,3.1rem);letter-spacing:-.055em}
+#missions .xp-ticket{display:grid;grid-template-columns:1fr 1fr;align-items:stretch;overflow:hidden;border:var(--stroke);border-radius:14px;background:var(--black);color:var(--paper);margin-top:1rem}
+.xp-ticket>div{display:flex;flex-direction:column;justify-content:space-between;padding:1rem 1.2rem}
+.xp-ticket>div+div{border-left:2px dashed var(--paper);color:var(--yellow)}
+.xp-ticket small{font:700 .8rem/1.4 "Courier New",monospace;text-transform:uppercase;letter-spacing:.05em}
+.xp-ticket strong{font:900 clamp(2rem,6vw,3.4rem)/1.1 Georgia,serif;letter-spacing:-.04em}
+.xp-ticket strong span{font:700 1rem/1 "Courier New",monospace;letter-spacing:0}
+.engagement .xp-tools{margin:.5rem 0;justify-content:space-between}
+.engagement .xp-tools button{font-size:.9rem;padding:.4rem .65rem}
+.engagement .mission-list>summary{display:grid;grid-template-columns:1fr auto;gap:.25rem .5rem;align-items:center;list-style:none;padding:0}
+.engagement .mission-list>summary::-webkit-details-marker{display:none}
+.mission-list>summary span+span{font-size:.95rem;text-align:right;color:#88101e}
+.mission-list>summary small{font-weight:400}
+.mission-list>summary:after{content:'↓';font-size:1.25rem;text-align:right;grid-column:2;grid-row:2}
+.mission-list[open]>summary:after{content:'↑'}
+.engagement .mission-list>summary progress{grid-column:1/-1;margin:0;accent-color:var(--red)}
+.engagement .mission-group{border:0;padding:0;background:none}
+.engagement .mission-group>summary{font:900 1.25rem Georgia,serif;padding:.8rem .1rem}
+.engagement .mission-group article{margin:.5rem 0;padding:.75rem}
+.engagement .task-heading{display:flex;margin:0;gap:.65rem;align-items:center;min-height:44px}
+.engagement .task-heading strong{flex:1;min-width:0;line-height:1.25}
+.engagement .task-heading b{white-space:nowrap;color:#8e1220;font:700 .88rem "Courier New",monospace}
+.engagement .task-heading input{flex:none;margin:0;min-width:28px;min-height:28px}
+.engagement .task-heading:has(input){cursor:pointer}
+.engagement .task-heading:has(input) strong{cursor:pointer}
+.engagement .task-heading+small{font-size:.84rem;color:#5e4c45}
+.engagement .mission-group article details{margin:.5rem 0 0;padding:.1rem .65rem;background:white}
+.engagement .mission-group article details>summary{padding:.6rem 0}
+.engagement .training-steps{gap:.4rem}
+.engagement .training-steps button{margin:0;flex:1 1 auto}
+.engagement .training-steps button[aria-pressed=true]{background:#ad1527}
+.engagement .academy>summary b{display:flex;justify-content:space-between;align-items:center;gap:.7rem}
+.engagement .academy[open]>summary b span{transform:rotate(180deg)}
+.engagement .academy>summary b span{flex:none}
+.engagement .academy-body .training-steps+progress{margin:.5rem 0}
+.engagement .academy-body [data-panel]>h3:first-child{margin-top:.65rem}
+.engagement .academy-body .speech summary{padding:.3rem 0}
+.engagement .academy-body .speech{padding:.8rem 1rem}
+.engagement .academy-body [data-search]{flex:2 1 12rem}
+.engagement .academy-body [data-filter]{flex:1 1 8rem}
+.engagement .academy-body fieldset legend{font-weight:bold;padding:.25rem;line-height:1.35}
+.engagement .academy-body .primary{width:100%}
+@media(max-width:650px){
+  .crew-shortcuts{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+  .crew-shortcuts .primary{font-size:.94rem;min-height:50px;padding:.65rem .4rem;text-align:center;line-height:1.25;width:100%}
+  .crew-shortcuts .primary span{display:none}
+  .engagement .xp-ticket>div{padding:.8rem}
+  .engagement .xp-tools{gap:.5rem}
+  .engagement .xp-tools small{flex:1 1 10rem;font-size:.8rem}
+  .engagement .mission-list{padding:.75rem}
+  .engagement .academy>summary{display:grid;grid-template-columns:58px minmax(0,1fr);padding:.85rem;gap:.7rem}
+  .engagement .academy>summary strong{font-size:1.23rem;line-height:1.05;margin:.2rem 0}
+  .engagement .academy>summary b{grid-column:1/-1}
+  .engagement .academy-body{padding:.75rem}
+  .engagement .academy-body:before{margin:-.75rem -.75rem .75rem}
+  .engagement .training-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .engagement .training-steps button{font-size:.84rem;padding:.45rem .25rem;line-height:1.25;height:100%}
+  .engagement .task-heading{gap:.45rem}
+  .engagement .task-heading strong{font-size:.98rem}
+  .engagement .mission-group article{padding:.55rem}
+  .engagement .mission-group article details>summary{font-size:.95rem}
+  .engagement .mission-group article details button{width:100%}
+  .engagement .academy-body .speech button{width:100%}
+  .engagement .academy-body dl{grid-template-columns:1fr;gap:.25rem}
+  .engagement .academy-body dd{margin-bottom:.55rem}
+  .engagement .academy-body aside{padding:.75rem}
+  .engagement input:not([type=checkbox]),.engagement select,.engagement textarea{font-size:16px}
+  .engagement .panel{min-width:0;padding:.8rem}
+  .engagement .panel summary{overflow-wrap:anywhere}
+  .engagement form .primary{width:100%}
+  .engagement h1{margin-bottom:1rem}
+}
+
+@media(max-width:650px){
+  #workspace .heading,#workspace .heading>div,#workspace .panel,#workspace .grid>*{min-width:0;overflow-wrap:anywhere}
+  #workspace .heading h1{font-size:clamp(1.85rem,8vw,2.6rem);line-height:1.08;overflow-wrap:anywhere}
+  #workspace .inline-form label,#workspace .inline-form input{min-width:0;max-width:100%}
+}
