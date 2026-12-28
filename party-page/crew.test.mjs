@@ -90,6 +90,36 @@ function setup(t) {
   return { sqlite, call, join, event, env };
 }
 
+test('only an organiser can remove a confirmed promoter and revoke every login route', async t=>{
+  const {call,join,sqlite,event}=setup(t);
+  const cookie=await join(alice);
+  const other=await join(bob);
+  event(alice,'night',3,2);
+  sqlite.prepare('INSERT INTO crew_password_resets VALUES(?,?,unixepoch(),unixepoch()+1800)').run('reset',alice);
+  const session=randomBytes(32).toString('hex');
+  sqlite.prepare('INSERT INTO crew_access_sessions VALUES(?,unixepoch()+3600)').run(createHash('sha256').update(session).digest('hex'));
+  const admin={cookie:'__Host-crew-access='+session};
+  const body={email:alice,confirmation:alice};
+  const remove=(data,auth)=>call('access/remove-promoter',data,auth);
+  assert.equal((await remove(body,{cookie})).status,401);
+  assert.equal((await remove({...body,confirmation:bob},admin)).status,400);
+  assert.ok((await call('me',undefined,{cookie})).ok);
+  assert.ok((await remove(body,admin)).ok);
+  assert.ok(!(await call('me',undefined,{cookie})).ok);
+  assert.ok(!(await call('login',{email:alice,password})).ok);
+  assert.ok((await call('me',undefined,{cookie:other})).ok);
+  assert.equal(sqlite.prepare('SELECT sold FROM crew_links WHERE user=?').get(alice).sold,3);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM crew_password_resets').get().n,0);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM crew_starter_queue WHERE email=?').get(alice).n,0);
+  const pending='pending@example.org';
+  const invite=await (await call('access/invite',{email:pending},admin)).json();
+  assert.ok(invite.link);
+  assert.ok((await remove({email:pending,confirmation:pending},admin)).ok);
+  assert.ok(!(await call('register',{email:pending,password,invite:invite.link.split('=')[1]})).ok);
+  const roster=await (await call('access/promoters',{},admin)).json();
+  assert.deepEqual(roster.promoters.map(row=>row.email),[bob]);
+});
+
 test('account access requires an invitation and a valid session', async (t) => {
   const { call, join } = setup(t);
   assert.ok(!(await call('me')).ok);

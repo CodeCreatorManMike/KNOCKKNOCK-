@@ -351,6 +351,22 @@ export async function handleCrew(request,env,ctx) {
         try { return reply(await promoterApplications(env,data.cursor)); }
         catch { return reply({error:'Could not load promoter applications. Try again.'},502); }
       }
+      if (action==='remove-promoter') {
+        requireValue(request.method==='POST',405,'Use POST.');
+        const email=normalEmail(data.email);
+        requireValue(emailOK(email) && data.confirmation===email,400,'Type the exact promoter email to confirm removal.');
+        // Revoke all ways into the account in one transaction. Keep sales, payouts and code ownership.
+        const removed=await db.batch([
+          db.prepare('DELETE FROM crew_users WHERE email=?').bind(email),
+          db.prepare('DELETE FROM crew_invites WHERE email=?').bind(email),
+          db.prepare('DELETE FROM crew_invite_delivery WHERE email=?').bind(email),
+          db.prepare('DELETE FROM crew_sessions WHERE user=?').bind(email),
+          db.prepare('DELETE FROM crew_password_resets WHERE email=?').bind(email),
+          db.prepare('DELETE FROM crew_starter_queue WHERE email=?').bind(email)
+        ]);
+        requireValue(removed.slice(0,3).some(result=>result.meta.changes),404,'Promoter already removed. Refresh the list.');
+        return reply({removed:true});
+      }
       if (action==='promoters') {
         const {results}=await db.prepare(`SELECT roster.email,
           CASE WHEN u.email IS NULL THEN 'Pending' ELSE 'Activated' END AS status,
