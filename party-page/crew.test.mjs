@@ -518,7 +518,8 @@ test('connections require admin access and distinguish matched sales from missin
   const {sqlite,call,join}=setup(t);
   const cookie=await join(alice);
   await join(bob);
-  sqlite.exec(`CREATE TABLE IF NOT EXISTS entries(id INTEGER);
+  sqlite.exec(`CREATE TABLE IF NOT EXISTS delivery(key TEXT,state TEXT,started INTEGER);
+    CREATE TABLE IF NOT EXISTS entries(id INTEGER);
     CREATE TABLE IF NOT EXISTS board_exports(kind TEXT,source TEXT,state TEXT,retry_after INTEGER);
     CREATE TABLE IF NOT EXISTS crew_help_delivery(id TEXT,gmail_id TEXT);
     INSERT INTO crew_events VALUES('NIGHT_SHIFT','Night Shift')`);

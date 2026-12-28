@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id), view=$('view');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const p=new URLSearchParams(location.search), page=p.get('page')||'promoters';
 let roster=[],overview={},assets=[],slots=[],venues=[],djs=[];
-async function api(action,data={}){const r=await fetch('/api/crew/access/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'});const d=await r.json();if(r.status===401){$('workspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;}if(!r.ok)throw Error(d.error||'Please try again.');return d;}
+async function api(action,data={}){const r=await fetch('/api/crew/access/'+action,{signal:AbortSignal.timeout(15000),method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'});const d=await r.json();if(r.status===401){$('workspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;}if(!r.ok)throw Error(d.error||'Please try again.');return d;}
 const op=(action,data)=>api('ops-'+action,data);
 function form(id,fn){$(id).onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;$('message').textContent='';try{await fn(Object.fromEntries(new FormData(e.currentTarget)),e);}catch(err){$('message').textContent=err.message;}finally{b.disabled=false;}};}
 const head=(k,title,description)=>`<div class="heading"><div><span class="eyebrow">${k} / BACKSTAGE</span><h1>${title}</h1><p>${description}</p></div></div>`;
@@ -179,6 +179,7 @@ async function payouts(){
 }
 async function connections(){
   const data=await api('connections');
+  $('message').textContent='';
   const {people,reports,queues:q,checks,now}=data;
   const time=value=>value?new Date(value*1000).toLocaleString('en-GB',{timeZone:'Europe/London'}):'No activity recorded';
   const check=service=>checks.find(x=>x.service===service);
@@ -190,30 +191,58 @@ async function connections(){
   const errors=matched.filter(p=>p.dashboard!==p.fixr&&!p.corrected);
   const unassigned=people.filter(p=>!p.registered&&p.fixr>0);
   const fresh=report?.day===today && report.state==='done';
+  const stale=(service,limit)=>!check(service)||now-check(service).checked>limit;
+  const overdue=(new Date(now*1000).getUTCHours()>=8 && !fresh) ||
+    !report || now-report.finished>93600 || report.state==='failed';
+  const monitorDue=[8,10,14,18,22].map(hour=>Date.parse(today+'T00:30:00Z')/1000+hour*3600)
+    .findLast(t=>t<=now-600) ?? Date.parse(today+'T00:30:00Z')/1000-7200;
+  const monitorLate=(check('monitor')?.checked||0)<monitorDue;
+  const outOfDate=matched.filter(p=>fresh && p.reported_at<Date.parse(today)/1000);
+  const issues=errors.length+unassigned.length+outOfDate.length;
+  const codeStatus=p=>p.redeemed?'Claimed':p.ready?'Ready in Backstage':p.queued?'Queued':'Pending';
+  const healthError=overdue||!data.browser||issues||!data.boards||!data.resend||q.retries||q.inviteIssues||
+    q.mail+q.sales+q.support+q.forms+q.payouts+q.supportBoard||stale('scheduler',900)||
+    monitorLate||check('scheduler')?.state?.startsWith('Failed')||
+    ['reset','changed'].some(s=>check(s)?.state==='failed');
+  const headline=healthError?'Needs attention':pending.length||q.invitations||people.some(p=>p.registered&&!p.ready&&!p.redeemed)||!q.sheet||stale('sheet',7200)||q.starters||
+    !check('reset')||!check('changed')?'Review pending checks':'Checks current';
   const summary=fresh?'Today’s report completed':report?.day===today?'Today’s report '+report.state:new Date(now*1000).getUTCHours()<8?'Next run at 08:00 UTC':'Today’s report overdue';
   const card=(name,value,warning=false)=>`<div class="stat"><span>${esc(name)}</span><p class="${warning?'health-error':''}">${esc(value)}</p></div>`;
-  const status=p=>!p.registered?'No login':p.fixr===null?'Awaiting FIXR':p.corrected?'Manual correction':p.fixr!==p.dashboard?'Mismatch':fresh&&p.reported_at>=Date.parse(today)/1000?'Matched today':'Last report';
-  view.innerHTML=head('BACKSTAGE','Connections',summary+' · '+matched.length+' matched · '+pending.length+' awaiting FIXR · '+errors.length+' discrepancies')+
-    `<p>Checked ${esc(time(now))} UK time. Refreshes every minute. Email acceptance confirms the provider received the message.</p>
+  const status=p=>!p.registered?'No login':p.fixr===null?'Awaiting FIXR':p.corrected?'Manual correction':p.fixr!==p.dashboard?'Mismatch':outOfDate.includes(p)?'Stale':fresh?'Matched today':'Last report';
+  view.innerHTML=head('BACKSTAGE','Connections',headline+' · '+summary+' · '+matched.length+' matched · '+pending.length+' awaiting FIXR · '+issues+' sales issues')+
+    `<p>Checked ${esc(time(now))} UK time. Refreshes every minute. Email acceptance confirms the provider received the message. Code readiness comes from Backstage.</p>
+    <p>${unassigned.length} selling reps without a login · ${outOfDate.length} stale records · ${pending.length} logins without a FIXR match</p>
     <div class="grid">
-      ${card('FIXR · '+(data.browser?'Browserbase':'Check setup'),report?.detail||'Awaiting report',!fresh||!!errors.length||!!unassigned.length)}
+      ${card('FIXR · '+(data.browser?'Browserbase':'Check setup'),report?.detail||'Awaiting report',overdue||!!issues||!data.browser)}
       ${card('Resend',data.resend?'Configured · last team email '+time(q.accepted):'Missing key',!data.resend)}
       ${card('Password reset email',activity('reset'),check('reset')?.state==='failed')}
       ${card('Password change confirmation',activity('changed'),check('changed')?.state==='failed')}
-      ${card('Promoter invitations',time(q.invited)+' · '+q.inviteIssues+' failed or unconfirmed',q.inviteIssues>0)}
+      ${card('Promoter invitations',time(q.invited)+' · '+q.inviteIssues+' failed or unconfirmed · '+q.invitations+' queued',q.inviteIssues>0)}
       ${card('Email queue',q.mail+' team · '+q.sales+' sales · '+q.support+' support',q.mail+q.sales+q.support>0)}
-      ${card('Staff boards',data.boards?'Read OK · '+q.forms+' forms · '+q.payouts+' payouts waiting · '+q.retries+' retries':'Board read failed',!data.boards||q.retries>0)}
-      ${card('Google Sheets',q.sheet?'Last read · '+activity('sheet'):'Setup required',!q.sheet||!check('sheet'))}
-      ${card('Scheduled worker',activity('scheduler'),now-(check('scheduler')?.checked||0)>900)}
-      ${card('Independent monitor',activity('monitor'),now-(check('monitor')?.checked||0)>18000)}
+      ${card('Staff boards',data.boards?'Read OK · '+q.forms+' forms · '+q.payouts+' payouts · '+q.supportBoard+' support waiting · '+q.retries+' retries':'Board read failed',!data.boards||q.retries+q.forms+q.payouts+q.supportBoard>0)}
+      ${card('Google Sheets',q.sheet?'Last read · '+activity('sheet')+(stale('sheet',7200)?' · Overdue':''):'Setup required',!q.sheet||stale('sheet',7200))}
+      ${card('Scheduled worker',activity('scheduler')+(stale('scheduler',900)?' · Overdue':''),stale('scheduler',900)||check('scheduler')?.state?.startsWith('Failed'))}
+      ${card('Independent monitor',activity('monitor')+(monitorLate?' · Overdue':''),monitorLate)}
+      ${card('Starter codes',q.starters+' queued · Last successful batch '+time(q.starterCheck),q.starters>0)}
     </div>
     <section class="panel"><h2>Night Shift promoter checks</h2>
     <p>Sales are all-time totals. A blank count means no record. Tier uses lifetime sales.</p>
     <div style="overflow:auto"><table class="health-table"><thead><tr><th>Login</th><th>FIXR</th><th>Dashboard</th><th>Tier</th><th>Code</th><th>Last import · UK</th><th>Check</th></tr></thead>
-    <tbody>${people.map(p=>`<tr><td>${esc(p.email)}</td><td>${p.fixr??'—'}</td><td>${p.dashboard??'—'}</td><td>${esc(p.registered&&(p.dashboard!==null||p.lifetime)?p.tier||'New recruit':'—')}</td><td>${p.ready?'Ready':'Pending'}</td><td>${p.reported_at?esc(time(p.reported_at)):'—'}</td><td class="${status(p)==='Mismatch'||(!p.registered&&p.fixr>0)?'health-error':''}">${status(p)}</td></tr>`).join('')}</tbody></table></div></section>`;
+    <tbody>${people.map(p=>`<tr><td>${esc(p.email)}</td><td>${p.fixr??'—'}</td><td>${p.dashboard??'—'}</td><td>${esc(p.registered&&(p.dashboard!==null||p.lifetime)?p.tier||'New recruit':'—')}</td><td>${codeStatus(p)}</td><td>${p.reported_at?esc(time(p.reported_at)):'—'}</td><td class="${['Mismatch','Stale'].includes(status(p))||(!p.registered&&p.fixr>0)?'health-error':''}">${status(p)}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
-if(page==='connections')setInterval(()=>{
-  if(!document.hidden && !$('workspace').hidden)connections().catch(()=>{$('message').textContent='Refresh delayed. Check your connection.';});
-},60000);
+if(page==='connections'){
+  let updating=false;
+  const refresh=async()=>{
+    if(document.hidden || $('workspace').hidden || updating)return;
+    updating=true;
+    try{await connections();}
+    catch{ $('message').textContent='Connection check failed. Results below are stale.'; }
+    finally{updating=false;}
+  };
+  setInterval(refresh,60000);
+  document.addEventListener('visibilitychange',refresh);
+  window.addEventListener('online',refresh);
+  window.addEventListener('offline',()=>{$('message').textContent='Offline. Results below are stale.';});
+}
 async function start(){try{await api('session');$('login').hidden=true;$('workspace').hidden=false;$('logout').hidden=false;document.querySelector(`[data-page="${['connections','promoters','payouts','assets','djs','fans','venues'].includes(page)?page:'promoters'}"]`).classList.add('active');await ({connections,promoters,payouts,assets:assetPage,djs:djPage,fans:fansPage,venues:venuePage}[page]||promoters)();}catch(err){if(!$('workspace').hidden){view.innerHTML='<section class="panel"><h2>Could not load this section</h2><p></p></section>';view.querySelector('p').textContent=err.message;}else $('message').textContent='';}}
 form('login',async d=>{await api('login',d);$('login').reset();await start();});$('logout').onclick=async()=>{try{await api('logout');$('workspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;view.replaceChildren();}catch(e){$('message').textContent=e.message;}};start();

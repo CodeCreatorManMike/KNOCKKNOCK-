@@ -282,13 +282,19 @@ export async function handleCrew(request,env,ctx) {
         return reply({queued:true},202);
       }
       if(action==='connections') {
-        const boardCheck=await promoterApplications(env).then(()=>true,()=>false);
+        let timeout;
+        const boardCheck=await Promise.race([
+          promoterApplications(env).then(()=>true,()=>false),
+          new Promise(resolve=>{timeout=setTimeout(()=>resolve(false),8000);})
+        ]).finally(()=>clearTimeout(timeout));
         const [reports,people,checks,queues]=await db.batch([
           db.prepare('SELECT day,state,detail,finished FROM crew_sync ORDER BY day DESC LIMIT 2'),
           db.prepare(`WITH roster AS (SELECT email FROM crew_users UNION SELECT email FROM crew_invites
             UNION SELECT email FROM crew_fixr_reps WHERE event='NIGHT_SHIFT')
             SELECT a.email,b.email IS NOT NULL registered,r.sold fixr,l.sold dashboard,r.reported_at,
-              b.sold lifetime,p.starter_active ready,c.id IS NOT NULL corrected,
+              b.sold lifetime,p.starter_active ready,
+              EXISTS(SELECT 1 FROM crew_redeemed_starters WHERE code=p.starter_code) redeemed,
+              EXISTS(SELECT 1 FROM crew_starter_queue WHERE email=a.email) queued,c.id IS NOT NULL corrected,
               (SELECT name FROM crew_milestones WHERE tickets<=b.sold ORDER BY tickets DESC LIMIT 1) tier
             FROM roster a LEFT JOIN crew_balance b ON b.email=a.email
             LEFT JOIN crew_fixr_reps r ON r.email=a.email AND r.event='NIGHT_SHIFT'
@@ -305,6 +311,10 @@ export async function handleCrew(request,env,ctx) {
             (SELECT count(*) FROM crew_sale_alerts WHERE message_id IS NULL) sales,
             (SELECT count(*) FROM crew_help h LEFT JOIN crew_help_delivery d ON d.id=h.id WHERE d.gmail_id IS NULL) support,
             (SELECT count(*) FROM board_exports WHERE retry_after>0) retries,
+            (SELECT count(*) FROM crew_invite_delivery WHERE state='queued') invitations,
+            (SELECT count(*) FROM crew_starter_queue) starters,
+            (SELECT count(*) FROM crew_help h WHERE NOT EXISTS(SELECT 1 FROM board_exports x WHERE x.kind='support' AND x.source=h.id AND x.state=CAST(h.resolved AS TEXT))) supportBoard,
+            (SELECT max(started) FROM delivery WHERE key LIKE 'starters-%' AND state='done') starterCheck,
             (SELECT count(*) FROM entries e WHERE NOT EXISTS(SELECT 1 FROM board_exports x WHERE x.kind='submission' AND x.source=CAST(e.id AS TEXT) AND x.state='saved')) forms,
             (SELECT count(*) FROM crew_payouts p WHERE NOT EXISTS(SELECT 1 FROM board_exports x WHERE x.kind='payout' AND x.source=p.id AND x.state=CASE WHEN p.status='pending' AND p.bank IS NULL THEN 'cancelled' ELSE p.status END)) payouts`)
         ]);

@@ -17,6 +17,8 @@ addTimingSafeEqual();
 mkdirSync(join(root,'.local'),{recursive:true});
 const sqlite=new DatabaseSync(process.env.PREVIEW_DB || join(root,'.local','preview.sqlite3'));
 for(const file of ['crew.sql','crew-health.sql','crew-starters.sql','crew-rewards.sql','crew-ticket-perks.sql','crew-fixr-reps.sql','crew-sales-sheet.sql','finance.sql']) sqlite.exec(readFileSync(join(root,file),'utf8'));
+for(const file of ['site-export.sql','crew-help-delivery.sql']) sqlite.exec(readFileSync(join(root,file),'utf8'));
+sqlite.exec('CREATE TABLE IF NOT EXISTS delivery(key TEXT PRIMARY KEY,state TEXT,started INTEGER)');
 const env={
   DB:localD1(sqlite),CREW_ACCESS_PASSWORD:password,
   ASSETS:{fetch:async request=>{

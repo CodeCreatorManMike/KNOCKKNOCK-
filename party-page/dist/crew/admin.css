@@ -5,3 +5,5 @@
 .health-table th{background:#f3e9d5}
 .health-error{color:#a00926;font-weight:700}
 .stat p{overflow-wrap:anywhere;margin-top:8px}
+
+#message:not(:empty){position:sticky;bottom:0;background:#fff1bc;padding:12px;border:2px solid #241d1b;z-index:3}

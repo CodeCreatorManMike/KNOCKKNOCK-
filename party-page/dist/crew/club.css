@@ -75,9 +75,17 @@ h1,h2,h3,p{margin:0}h1,.entry-form h2,.section-head h2,.score-content h2,.linkca
 }
 .fixr-rep-link{display:inline-flex;align-items:center;gap:.5rem;margin:.85rem 0;text-decoration:none}
 
-.kit-folders{display:grid;grid-template-columns:repeat(2,minmax(0,245px));gap:18px;margin:16px 0 28px}
-.kit-folders details{margin:0;min-width:0}
-.kit-folders details[open]{grid-column:1/-1}
+.kit-folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr));gap:18px;margin:16px 0 28px}
+.kit-folders details{margin:0;min-width:0;order:-1}
+.kit-folders summary{order:-1}
+@media(max-width:520px){.kit-folders details,.kit-folders summary{order:0}}
+.kit-folders details[open],.kit-folders .announcement-posters,.kit-folders #announcement-assets{display:contents}
+.kit-folders details[open]::details-content{display:contents}
+.kit-folders summary{width:100%;min-height:142px}
+.kit-folders figure,.kit-folders article{min-width:0;overflow-wrap:anywhere}
+.kit-folders .announcement-posters img{height:clamp(125px,14vw,200px);object-fit:contain}
+.kit-folders figure a{display:block}
+.kit-folders figcaption a{display:inline}
 .brand-folder summary{background:var(--blue)}
 .brand-folder .folder-art,.brand-folder .folder-art::before{background:#ffc6db}
 .brand-downloads img{aspect-ratio:4/3;background:white;padding:16px;margin-bottom:9px}
