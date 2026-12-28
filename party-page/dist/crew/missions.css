@@ -73,11 +73,20 @@
 .engagement .mission-list article{padding:.55rem .8rem;margin:.55rem 0}
 .engagement .mission-list details{padding:0 .65rem;margin:.45rem 0;background:transparent;border:0}
 .engagement .mission-list summary{padding:.65rem 0}
-.engagement .night-guide{background:var(--blue);position:relative}
-.engagement .night-guide>img{position:absolute;top:.6rem;right:.6rem;width:60px}
-.engagement .night-guide h3{margin:0 65px 1.3rem 0;font-size:1.6rem;letter-spacing:-.04em}
-.engagement .night-guide dl{grid-template-columns:5rem minmax(0,1fr);gap:.65rem}
 .engagement .night-guide details{padding:0 .75rem;margin:0}
 .engagement .night-guide summary{padding:.65rem 0}
 .engagement .night-guide p{font-size:.95rem}
-@media(max-width:400px){.engagement .night-guide,.engagement .mission-list{padding:.8rem}.engagement .night-guide h3{font-size:1.35rem}}
+.engagement .night-guide{background:#fff5dd;overflow:hidden;padding:0}
+.night-art{background:#161321 url("/crew/previews/night-shift-midnight-945278b7f095.webp") center top/100% auto no-repeat;aspect-ratio:2/1;border-bottom:var(--stroke)}
+.engagement .night-guide h3{font-size:clamp(1.45rem,5vw,2rem);letter-spacing:-.04em;margin:1rem 1rem .75rem}
+.night-facts{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;padding:0 1rem 1rem}
+.night-facts>div{padding:.65rem;background:white;border:var(--stroke);border-radius:10px}
+.night-facts>div:nth-child(-n+3){grid-column:1/-1}
+.night-facts>div:first-child{background:var(--yellow)}
+.night-facts>div:nth-child(2){background:var(--blue)}
+.night-facts>div:nth-child(3){background:var(--pink)}
+.night-facts small{font:700 .77rem/1.5 "Courier New",monospace;text-transform:uppercase}
+.night-facts strong{display:block;line-height:1.3}
+.engagement .night-guide details{border:0;border-top:var(--stroke);border-radius:0;background:#fff5dd;padding:0 1rem}
+@media(min-width:720px){.engagement .night-guide{display:grid;grid-template-columns:36% 1fr}.night-art{grid-row:1/4;aspect-ratio:auto;background-size:cover;border:0;border-right:var(--stroke)}.night-facts{grid-column:2}.engagement .night-guide details{grid-column:2}}
+@media(max-width:400px){.engagement .mission-list{padding:.8rem}}

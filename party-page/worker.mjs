@@ -1,4 +1,4 @@
-import { sendMissionReminders } from './engagement.mjs';
+import { syncAutomaticMissions } from './engagement.mjs';
 import { handleCrew, sendQueuedInvites } from './crew.mjs';
 import { sendCrewMail } from './notifications.mjs';
 import { syncFixrDaily, syncStarters } from './fixr-daily.mjs';
@@ -54,9 +54,9 @@ const londonClock = new Intl.DateTimeFormat("sv-SE", {
 export default {
   async scheduled(event, env) {
     await env.DB.prepare("INSERT OR REPLACE INTO crew_health VALUES('scheduler',unixepoch(),'running')").run();
-    const outcomes=await Promise.allSettled([syncFixrDaily(env,event.scheduledTime).then(()=>syncStarters(env,event.scheduledTime)).finally(()=>sendCrewMail(env)), sendQueuedInvites(env), runScheduled(event, env), syncBoards(env), sendPromoterSaleAlerts(env), sendSupportNotifications(env),sendMissionReminders(env,event.scheduledTime),
+    const outcomes=await Promise.allSettled([syncFixrDaily(env,event.scheduledTime).then(()=>syncStarters(env,event.scheduledTime)).finally(()=>sendCrewMail(env)), sendQueuedInvites(env), runScheduled(event, env), syncBoards(env), sendPromoterSaleAlerts(env), sendSupportNotifications(env),syncAutomaticMissions(env,event.scheduledTime),
       env.DB.prepare('DELETE FROM crew_password_resets WHERE expires<=unixepoch()').run()]);
-    const names=['FIXR or mail','invitations','form mail','board exports','sales alerts','support','mission reminders','reset cleanup'];
+    const names=['FIXR or mail','invitations','form mail','board exports','sales alerts','support','automatic missions','reset cleanup'];
     const failed=names.filter((name,i)=>outcomes[i].status==='rejected');
     await env.DB.prepare("INSERT OR REPLACE INTO crew_health VALUES('scheduler',unixepoch(),?)")
       .bind(failed.length?'Failed · '+failed.join(', '):'Completed').run();

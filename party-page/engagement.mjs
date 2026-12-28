@@ -1,6 +1,5 @@
 import qr from 'qrcode-generator';
 import {categories,questions,facts,defaults,nightShift,eventContent} from './sales-content.mjs';
-import {sendPromoterEmail} from './notifications.mjs';
 
 const clock=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/London',dateStyle:'short',timeStyle:'medium'});
 const local=seconds=>clock.format(seconds*1000).replace(' ','T');
@@ -63,7 +62,7 @@ async function reconcile(db,email){
     SELECT email,id,scope,'',title,mode,xp,'approved' FROM mission_automatic WHERE email=?`,email);
 }
 function opportunities(missions,history,now){
-  return missions.filter(m=>m.mode!=='training'&&(m.mode!=='sales'||m.verified>=m.minimum_sales)).map(m=>{
+  return missions.filter(m=>!['training','evidence'].includes(m.mode)&&(m.mode!=='sales'||m.verified>=m.minimum_sales)).map(m=>{
     const key=period(m.frequency,now);
     const records=history.filter(h=>h.mission===m.id&&h.event===m.scope);
     const record=records.find(h=>h.period===key);
@@ -87,11 +86,10 @@ function summary(ledger,tasks,history,event){
 const historyFields='id,mission,event,period,title,mode,xp,status,updated,feedback,revision';
 async function state(db,email,selected){
   await reconcile(db,email);
-  const [events,missions,history,training,profile,content,preferences]=await Promise.all([
+  const [events,missions,history,training,profile,content]=await Promise.all([
     eventsFor(db,email),all(db,`SELECT m.*,msg.body FROM mission_eligible m LEFT JOIN mission_messages msg ON msg.id=m.message WHERE email=? ORDER BY category,title`,email),
     all(db,'SELECT '+historyFields+' FROM mission_progress WHERE email=? ORDER BY updated DESC,id DESC',email),
-    one(db,'SELECT step,answers FROM sales_training WHERE email=?',email),one(db,names+' WHERE u.email=?',email),config(db),
-    one(db,'SELECT reminders FROM engagement_preferences WHERE email=?',email)
+    one(db,'SELECT step,answers FROM sales_training WHERE email=?',email),one(db,names+' WHERE u.email=?',email),config(db)
   ]);
   const event=events.find(e=>e.id===selected)||events[0];
   check(!selected||event?.id===selected,'This event is not assigned to you.',403);
@@ -106,7 +104,7 @@ async function state(db,email,selected){
   const trainingAward=history.find(h=>h.mission==='talk-v1'&&h.status==='approved');
   return {event:current,events:events.map(({id,name})=>({id,name})),link,qr:qrImage(link),tasks:visible,
     recent:history.filter(h=>h.mode!=='training'&&h.status==='approved').slice(0,5).map(({title,updated})=>({title,updated})),
-    reminders:preferences?.reminders||'off',sales,training:{...training,step:training?.step||1,answers:training?.answers||0,
+    sales,training:{...training,step:training?.step||1,answers:training?.answers||0,
       enabled:Boolean(trainingAward||trainingMission&&trainingMission.status!=='upcoming'&&trainingMission.status!=='expired'),questions:questions.map(([question,options])=>({question,options}))}};
 }
 async function trainingAction(db,email,d){
@@ -126,38 +124,17 @@ async function trainingAction(db,email,d){
     return {correct:d.answer===correct,tip};
   }
 }
-function evidence(data){
-  const image=text(data.image,700000),notes=text(data.notes,1000),link=url(text(data.url,1500));
-  check(image||link,'Attach a screenshot or a relevant URL.');
-  if(image){
-    const match=image.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$/);
-    check(match,'Use a PNG or JPEG under 500 KB.');
-    let bytes;
-    try{bytes=atob(match[2]);}catch{}
-    check(bytes&&bytes.length<=500000&&bytes.length>32,'Invalid screenshot or file too large.');
-    const png=bytes.startsWith('\x89PNG\r\n\x1a\n\0\0\0\rIHDR')&&bytes.endsWith('IEND\xaeB\x60\x82');
-    const jpeg=bytes.startsWith('\xff\xd8\xff')&&bytes.endsWith('\xff\xd9')&&bytes.includes('\xff\xda');
-    if(png){
-      const size=new DataView(Uint8Array.from(bytes.slice(16,24),c=>c.charCodeAt(0)).buffer);
-      check(integer(size.getUint32(0),1,4096)&&integer(size.getUint32(4),1,4096),'Screenshot dimensions exceed 4096 pixels.');
-    }
-    check(match[1]==='png'?png:jpeg,'Invalid screenshot format.');
-  }
-  return {image,notes,link};
-}
 async function complete(db,email,d){
   check(typeof d.id==='string'&&typeof d.scope==='string','Select a mission.');
   const rows=await all(db,'SELECT * FROM mission_eligible WHERE email=? AND id=? AND scope=?',email,d.id,d.scope);
   const m=rows[0];
-  check(m&&['self','evidence','library','link'].includes(m.mode),'This mission is unavailable.',403);
+  check(m&&['self','library','link'].includes(m.mode),'This mission is unavailable.',403);
   const key=period(m.frequency,nowSeconds());
   check(key===d.period&&integer(d.revision,0,1000000),'Refresh to get the current mission.');
-  const submit=m.mode==='evidence';
-  const proof=submit?evidence(d):null;
   check(d.done===true||(d.done===false&&m.mode==='self'),'This mission cannot be unchecked.');
   if(m.mode==='link')check(personal((await eventsFor(db,email)).find(e=>e.id===d.event)?.url),'Ask the team to set up your personal FIXR link first.');
   check(!(!d.done&&!d.revision),'Complete the mission first.');
-  const status=submit?'pending':d.done?'approved':'reopened';
+  const status=d.done?'approved':'reopened';
   const write=db.prepare(`INSERT INTO mission_progress(email,mission,event,period,title,mode,xp,status)
     SELECT email,id,scope,?,title,mode,xp,? FROM mission_eligible m
     WHERE email=? AND id=? AND scope=? AND mode=? AND starts<=unixepoch() AND (ends IS NULL OR ends>unixepoch())
@@ -166,19 +143,12 @@ async function complete(db,email,d){
     ON CONFLICT(email,mission,event,period) DO UPDATE SET status=excluded.status,revision=revision+1,updated=unixepoch(),feedback=''
     WHERE revision=? AND ((excluded.status='reopened' AND status='approved') OR (excluded.status<>'reopened' AND status IN ('reopened','rejected')))`)
     .bind(key,status,email,m.id,m.scope,m.mode,d.revision,key,d.revision,status,d.revision);
-  const batch=[write];
-  if(proof)batch.push(db.prepare(`INSERT INTO mission_evidence(progress,revision,url,notes,image)
-    SELECT id,revision,?,?,? FROM mission_progress WHERE email=? AND mission=? AND event=? AND period=? AND changes()=1`)
-    .bind(proof.link,proof.notes,proof.image,email,m.id,m.scope,key));
-  const result=await db.batch(batch);
+  const result=await db.batch([write]);
   check(result[0].meta.changes,'Mission already changed or unavailable. Refresh and try again.',409);
 }
 export async function promoterMissions(db,email,d){
   if(d.event)check(await one(db,'SELECT 1 FROM crew_links WHERE user=? AND event=?',email,d.event),'This event is not assigned to you.',403);
-  if(d.action==='reminders'){
-    check(['off','weekly','daily'].includes(d.value),'Choose a reminder frequency.');
-    await run(db,'INSERT OR REPLACE INTO engagement_preferences VALUES(?,?)',email,d.value);
-  }else if(d.action==='complete')await complete(db,email,d);
+if(d.action==='complete')await complete(db,email,d);
   else if(['advance','answer'].includes(d.action)){
     const feedback=await trainingAction(db,email,d);
     return {...await state(db,email,d.event),feedback};
@@ -327,38 +297,12 @@ export async function adminMissions(db,actor,d){
   return {saved:true};
 }
 
-// Opt-in digests use the existing promoter mailer. The unique claim prevents parallel sends.
-export async function sendMissionReminders(env,scheduledTime){
+// Reconcile scheduled automatic awards hourly.
+export async function syncAutomaticMissions(env,scheduledTime){
   const now=Math.floor(scheduledTime/1000);
   const db=env.DB;
   if(local(now).slice(14,16)==='00'){
     await run(db,`INSERT OR IGNORE INTO mission_progress(email,mission,event,period,title,mode,xp,status)
       SELECT email,id,scope,'',title,mode,xp,'approved' FROM mission_automatic`);
-  }
-  if(local(now).slice(11,16)!=='10:00')return;
-  const users=await all(db,`SELECT p.* FROM engagement_preferences p JOIN crew_users u USING(email) WHERE reminders!='off'`);
-  const history=await all(db,'SELECT email,'+historyFields+' FROM mission_progress');
-  const tasks=opportunities(await all(db,'SELECT * FROM mission_eligible'),history,now);
-  for(const user of users){
-    const {email,reminders}=user;
-    const key=period(reminders,now);
-    if(reminders==='weekly'&&key!==period('daily',now))continue;
-    const cutoff=now-(reminders==='weekly'?604800:86400);
-    const active=tasks.filter(m=>m.email===email&&['open','reopened','rejected'].includes(m.status));
-    const updates=history.filter(h=>h.email===email&&h.mode==='evidence'&&h.updated>=cutoff&&['approved','rejected'].includes(h.status));
-    const lines=[...updates.map(h=>h.title+' · '+h.status),...active.slice(0,10).map(m=>[m.campaign,m.title,
-      m.ends?'Due '+local(m.ends).slice(0,16).replace('T',' ')+' UK':''].filter(Boolean).join(' · '))];
-    if(!lines.length)continue;
-    const claimed=await run(db,'INSERT OR IGNORE INTO engagement_delivery(email,notice) VALUES(?,?)',email,key);
-    if(!claimed.meta.changes)continue;
-    try{
-      await sendPromoterEmail(env,email,'Your Knock Knock to-do list',[
-        ...lines,
-        'https://knockknockox.com/crew/#missions'
-      ].join('\n'));
-    }catch(error){
-      if(error.rejected)await run(db,'DELETE FROM engagement_delivery WHERE email=? AND notice=?',email,key);
-      throw error;
-    }
   }
 }

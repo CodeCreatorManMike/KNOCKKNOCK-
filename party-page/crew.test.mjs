@@ -572,7 +572,7 @@ test('a new promoter receives one starter reservation and one provisioning job',
   assert.equal(sqlite.prepare('SELECT count(*) n FROM crew_ticket_perks WHERE email=?').get(alice).n,1);
 });
 
-import {londonTime,period,sendMissionReminders} from './engagement.mjs';
+import {londonTime,period,syncAutomaticMissions} from './engagement.mjs';
 
 async function missionSetup(t){
   const app=setup(t,false);
@@ -605,7 +605,7 @@ test('engagement is private, reversible and independent of sales and commissions
   assert.equal(score(),25);
   assert.ok(!Object.hasOwn(start,'lifetime')&&!Object.hasOwn(start,'leaderboard')&&!Object.hasOwn(start,'badges'));
   assert.ok(!Object.hasOwn(start.training,'xp')&&start.tasks.every(m=>!Object.hasOwn(m,'xp')));
-  assert.equal(start.tasks.length,10);
+  assert.equal(start.tasks.length,9);
   assert.equal(start.sales.faq[0][1],'Friday, 12 February 2027');
   assert.ok(start.sales.cards[6].response.includes('https://fixr.co/NIGHT_SHIFT'));
   assert.equal((await request({event:'other'})).status,403);
@@ -650,9 +650,11 @@ test('quiz validates each answer, awards once and uses the assigned event playbo
 });
 test('evidence is private and reviewed once, with audited reversals',async t=>{
   const {read,request,manage,task,sqlite,score}=await missionSetup(t);
-  const proof={...task(await read(),'activate'),url:'https://example.org/proof',notes:'My rep account'};
-  assert.equal((await request({...proof,image:'data:image/png;base64,AA=='})).status,400);
-  assert.equal((await read(proof)).tasks.find(m=>m.id==='activate').status,'pending');
+  const proof={url:'https://example.org/proof',notes:'My rep account'};
+  assert.equal((await request({action:'complete',id:'activate',scope:'',period:'',revision:0,done:true,...proof})).status,403);
+  assert.ok(!(await read()).tasks.some(m=>m.mode==='evidence'));
+  sqlite.prepare("INSERT INTO mission_progress(email,mission,event,period,title,mode,xp,status) VALUES(?,'activate','','','Activation','evidence',50,'pending')").run(alice);
+  sqlite.prepare('INSERT INTO mission_evidence(progress,revision,url,notes) SELECT id,revision,?,? FROM mission_progress WHERE mission=\'activate\'').run(proof.url,proof.notes);
   const pending=(await (await manage({})).json()).history[0];
   assert.equal((await (await manage({action:'pending',email:alice})).json()).pending.length,1);
   assert.equal((await (await manage({action:'pending',email:bob})).json()).pending.length,0);
@@ -711,7 +713,7 @@ test('admin awards are idempotent, event scoped and reversible, with private ran
   assert.equal(sqlite.prepare("SELECT count(*) n FROM mission_audit WHERE action='award'").get().n,1);
   assert.equal((await request({action:'award',xp:99})).status,400);
 });
-test('scheduled releases, recurring caps and digest deduplication use London time',async t=>{
+test('scheduled releases and recurring caps use London time',async t=>{
   const {read,request,manage,task,env,score}=await missionSetup(t);
   const base={title:'Daily share',category:'Social Media',xp:9,frequency:'daily',mode:'self',event:'NIGHT_SHIFT',
     assigned:[alice],status:'published',reason:'Campaign',cap:1};
@@ -722,20 +724,7 @@ test('scheduled releases, recurring caps and digest deduplication use London tim
   assert.ok((await manage({...base,action:'save',id:future.id})).ok);
   assert.ok((await request(task(await read(),future.id))).ok);
   assert.equal(score(alice,'NIGHT_SHIFT'),9);
-  await read({action:'reminders',value:'daily'});
-  env.RESEND_API_KEY='local-test';
-  const sent=[];
-  t.mock.method(globalThis,'fetch',async (url,opts)=>{
-    sent.push(JSON.parse(opts.body));
-    return Response.json({id:'test'});
-  });
-  const time=Date.parse('2027-06-01T09:00Z');
-  await sendMissionReminders(env,time);
-  await sendMissionReminders(env,time);
-  assert.equal(sent.length,1);
-  assert.deepEqual(sent[0].to,[alice]);
-  assert.doesNotMatch(sent[0].text,/\bXP\b|achievement|score/i);
-  await read({action:'reminders',value:'off'});
-  await sendMissionReminders(env,time+86400000);
-  assert.equal(sent.length,1);
+  assert.equal((await request({action:'reminders',value:'daily'})).status,400);
+  await syncAutomaticMissions(env,Date.parse('2027-06-01T09:00Z'));
+  assert.equal(score(alice,'NIGHT_SHIFT'),9);
 });
