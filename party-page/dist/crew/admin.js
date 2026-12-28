@@ -22,7 +22,7 @@ async function reviewSubmissions(email){
  for(const item of pending){
    const section=document.createElement('section');
    section.className='panel engagement';
-   section.innerHTML=`<h2>${esc(item.title)} · ${item.xp} XP</h2>
+   section.innerHTML=`<h2>${esc(item.title)}</h2>
      <p>${esc(item.notes)}</p>
      ${item.url?`<a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">View evidence ↗</a>`:''}
      ${item.image?`<img src="${esc(item.image)}" alt="Submitted evidence">`:''}

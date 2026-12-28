@@ -53,10 +53,10 @@ function academy(data,step){
     <summary><img src="/assets/cup-640.webp" alt="" width="80" height="80" loading="lazy">
       <span><small>Sales Phase 01 · 2–3 min</small><strong>${done?'Talk the Talk':'Sales 01 — Talk the Talk.'}</strong>
       ${done?'Your pocket-sized sales playbook.':'Less selling. More inviting.'}<br>
-      ${current} of 3 steps · ${done?'Completed · ':''}+${training.xp} XP</span>
+      ${current} of 3 steps${done?' · Completed':''}</span>
       <b>${done?'Open cheat sheet':'Continue training'} <span aria-hidden="true">↓</span></b></summary>
     <div class="academy-body">
-    ${done?step===3?`<h3>You’re ready to go.</h3><p>Now go make some moves. +${training.xp} Engagement XP</p>`:'':'<p>Know the night, know what to say and turn conversations into ticket sales.</p>'}
+    ${done?step===3?`<h3>You’re ready to go.</h3><p>Now go make some moves.</p>`:'':'<p>Know the night, know what to say and turn conversations into ticket sales.</p>'}
     <div class="mission-row training-steps">${steps.map((name,i)=>`<button data-step="${i+1}" aria-pressed="${step===i+1}" ${i>=training.step?'disabled':''}>${i+1} ${name}</button>`).join('')}</div>
     <progress value="${current}" max="3" aria-label="Training progress"></progress>
     <div data-panel>${panels[step-1]}</div>
@@ -81,37 +81,31 @@ function task(m,data){
   const action=available&&m.mode==='link'?(data.link?'<button data-link>Open my FIXR link</button>':linkSetup):
     available&&m.mode==='library'?'<button data-library>Explore campaign kits</button>':available&&m.mode==='training'?'<button data-training>Start training</button>':'';
   return `<article data-task="${esc(m.id)}" class="${done?'complete':''}">
-    <${toggle?'label':'div'} class="task-heading">${controls}<strong>${esc(m.title)}</strong><b>+${m.xp} XP</b></${toggle?'label':'div'}>
+    <${toggle?'label':'div'} class="task-heading">${controls}<strong>${esc(m.title)}</strong></${toggle?'label':'div'}>
     <small>${label} · ${esc(m.frequency)} ${done?' · '+date(m.updated):''} ${m.status==='upcoming'?' · Opens '+date(m.starts):''} ${m.ends?' · Due '+date(m.ends):''}</small>
     ${m.feedback?`<p>${esc(m.feedback)}</p>`:''}
-    ${m.instructions||m.resource||m.message||proof||action?`<details><summary>${proof?'Submit evidence':'Mission details'}</summary>
+    ${m.instructions||m.resource||m.message||proof||action?`<details><summary>${proof?'Submit evidence':'Task details'}</summary>
       <p>${esc(m.instructions)}</p>${resource}${action}${proof}${m.message?share(m.caption,'Copy caption'):''}</details>`:''}
     </article>`;
 }
 function render(data,step){
-  const {lifetime:l,specific:s}=data;
   const relevant=data.tasks.filter(m=>!['upcoming','expired','capped'].includes(m.status));
   const completed=relevant.filter(m=>m.status==='approved').length;
-  const available=relevant.filter(m=>['open','reopened','rejected'].includes(m.status)).reduce((n,m)=>n+m.xp,0);
   const current=data.tasks.filter(m=>m.status!=='upcoming');
   const groups=[...new Set(current.map(m=>m.category))];
-  return `<h2>Your missions</h2><p>Small moves. Big nights. Complete your missions, earn XP and climb the ranks.</p>
-    <div class="xp-ticket">
-      <div><small>Lifetime</small><strong>${l.score} <span>XP</span></strong></div>
-      <div><small>${esc(data.events.find(e=>e.id===data.event)?.name||'Event')}</small><strong>${data.event?s.score:'—'} <span>XP</span></strong></div>
+  const event=data.events.find(e=>e.id===data.event);
+  return `<h2>Your to-do list</h2>
+    <div class="mission-row list-tools">
+      ${data.events.length>1?`<label>Event <select data-event>${options(data.events.map(e=>[e.id,e.name]),data.event)}</select></label>`:event?`<strong>${esc(event.name)}</strong>`:''}
+      <button data-refresh>Refresh <span aria-hidden="true">↻</span></button>
     </div>
-    <div class="mission-row xp-tools"><button data-refresh>Refresh <span aria-hidden="true">↻</span></button>
-      ${data.events.length>1?`<label>Event <select data-event>${options(data.events.map(e=>[e.id,e.name]),data.event)}</select></label>`:''}
-      <small>${l.verified} verified · ${l.self} self-reported · ${l.admin} admin · ${l.pending} pending</small></div>
-    <details class="mission-list"><summary><span>${completed} of ${relevant.length} complete</span><span>+${available} XP available</span>
-      <small>${relevant.length-completed} outstanding</small>
-      <progress value="${relevant.length?Math.round(completed*100/relevant.length):0}" max="100" aria-label="Mission progress"></progress></summary>
-      ${data.tasks.some(m=>m.status==='upcoming')?'<h3>Upcoming missions</h3>'+data.tasks.filter(m=>m.status==='upcoming').map(m=>task(m,data)).join(''):''}
+    <details class="mission-list"><summary><span>${completed} of ${relevant.length} complete</span>
+      <small>${relevant.length-completed} left to do</small>
+      <progress value="${relevant.length?Math.round(completed*100/relevant.length):0}" max="100" aria-label="Task progress"></progress></summary>
+      ${data.tasks.some(m=>m.status==='upcoming')?'<h3>Upcoming tasks</h3>'+data.tasks.filter(m=>m.status==='upcoming').map(m=>task(m,data)).join(''):''}
       ${groups.map(group=>`<details class="mission-group" open><summary>${esc(group)}</summary>${current.filter(m=>m.category===group).map(m=>task(m,data)).join('')}</details>`).join('')}
-      <h3>Recently completed</h3>${data.recent.map(m=>`<p>${esc(m.title)} · ${date(m.updated)}</p>`).join('')||'<p>Your first completed mission will appear here.</p>'}
-      <h3>Achievements</h3>${data.badges.map(b=>`<span class="badge-state">${b.earned?'✓ ':''}${esc(b.name)} · ${b.threshold?b.threshold+' XP':'First mission'}</span>`).join('')}
-      <label>Mission email reminders <select data-reminders>${options([['off','Off'],['daily','Daily'],['weekly','Weekly']],data.reminders)}</select></label>
-      ${data.board!=='off'?`<h3>Engagement leaderboard · ${data.board}</h3><ol>${data.leaderboard.map(p=>`<li>${esc(p.name)} · ${p.score} XP · ${p.completed} completed</li>`).join('')}</ol>`:''}
+      <h3>Recently completed</h3>${data.recent.map(m=>`<p>${esc(m.title)} · ${date(m.updated)}</p>`).join('')||'<p>Your first completed task will appear here.</p>'}
+      <label>Email reminders <select data-reminders>${options([['off','Off'],['daily','Daily'],['weekly','Weekly']],data.reminders)}</select></label>
       ${data.link?`<details><summary>My FIXR QR code</summary><img width="180" alt="Your FIXR ticket link" src="${esc(data.qr)}"><button data-copy="${esc(data.link)}">Copy my link</button></details>`:''}
     </details>
     ${academy(data,step)}`;
@@ -161,7 +155,7 @@ export async function mountMissions(root,api){
       if(action.action==='answer'){
         const {correct,tip}=data.feedback;
         message=(correct?'Spot on! ':'Try again. ')+tip;
-        if(data.training.answers===7)message+=' You’re ready to go. +'+data.training.xp+' XP';
+        if(data.training.answers===7)message+=' You’re ready to go.';
         const feedback=document.createElement('p');feedback.setAttribute('role','status');feedback.textContent=message;
         body.querySelectorAll('fieldset')[action.question]?.append(feedback);
       }
@@ -178,7 +172,7 @@ export async function mountMissions(root,api){
   const complete=(el,extra={})=>{
     const m=data.tasks.find(m=>m.id===el.closest('[data-task]').dataset.task);
     return update({action:'complete',id:m.id,scope:m.scope,period:m.period,revision:m.revision,done:true,...extra},
-      extra.done===false?'XP reversed.':m.mode==='evidence'?'Submitted for review.':'Nice one! +'+m.xp+' XP');
+      extra.done===false?'Task reopened.':m.mode==='evidence'?'Submitted for review.':'Task complete.');
   };
   body.addEventListener('toggle',e=>{
     if(e.target.matches('.academy')&&e.target.open&&data?.training.answers===7&&step===2&&!busy){

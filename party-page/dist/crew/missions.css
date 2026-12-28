@@ -53,19 +53,12 @@
 .crew-shortcuts .missions-shortcut{background:var(--yellow);color:var(--black);border:var(--stroke)}
 #missions,.academy-body,#assign{scroll-margin-top:1rem}
 #missions h2{font-size:clamp(2rem,5vw,3.1rem);letter-spacing:-.055em}
-#missions .xp-ticket{display:grid;grid-template-columns:1fr 1fr;align-items:stretch;overflow:hidden;border:var(--stroke);border-radius:14px;background:var(--black);color:var(--paper);margin-top:1rem}
-.xp-ticket>div{display:flex;flex-direction:column;justify-content:space-between;padding:1rem 1.2rem}
-.xp-ticket>div+div{border-left:2px dashed var(--paper);color:var(--yellow)}
-.xp-ticket small{font:700 .8rem/1.4 "Courier New",monospace;text-transform:uppercase;letter-spacing:.05em}
-.xp-ticket strong{font:900 clamp(2rem,6vw,3.4rem)/1.1 Georgia,serif;letter-spacing:-.04em}
-.xp-ticket strong span{font:700 1rem/1 "Courier New",monospace;letter-spacing:0}
-.engagement .xp-tools{margin:.5rem 0;justify-content:space-between}
-.engagement .xp-tools button{font-size:.9rem;padding:.4rem .65rem}
+.engagement .list-tools{margin:.5rem 0;justify-content:space-between}
+.engagement .list-tools button{font-size:.9rem;padding:.4rem .65rem}
 .engagement .mission-list>summary{display:grid;grid-template-columns:1fr auto;gap:.25rem .5rem;align-items:center;list-style:none;padding:0}
 .engagement .mission-list>summary::-webkit-details-marker{display:none}
-.mission-list>summary span+span{font-size:.95rem;text-align:right;color:#88101e}
-.mission-list>summary small{font-weight:400}
-.mission-list>summary:after{content:'↓';font-size:1.25rem;text-align:right;grid-column:2;grid-row:2}
+.mission-list>summary small{font-weight:400;grid-column:1}
+.mission-list>summary:after{content:'↓';font-size:1.25rem;text-align:right;grid-column:2;grid-row:1/3}
 .mission-list[open]>summary:after{content:'↑'}
 .engagement .mission-list>summary progress{grid-column:1/-1;margin:0;accent-color:var(--red)}
 .engagement .mission-group{border:0;padding:0;background:none}
@@ -73,7 +66,6 @@
 .engagement .mission-group article{margin:.5rem 0;padding:.75rem}
 .engagement .task-heading{display:flex;margin:0;gap:.65rem;align-items:center;min-height:44px}
 .engagement .task-heading strong{flex:1;min-width:0;line-height:1.25}
-.engagement .task-heading b{white-space:nowrap;color:#8e1220;font:700 .88rem "Courier New",monospace}
 .engagement .task-heading input{flex:none;margin:0;min-width:28px;min-height:28px}
 .engagement .task-heading:has(input){cursor:pointer}
 .engagement .task-heading:has(input) strong{cursor:pointer}
@@ -98,9 +90,7 @@
   .crew-shortcuts{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
   .crew-shortcuts .primary{font-size:.94rem;min-height:50px;padding:.65rem .4rem;text-align:center;line-height:1.25;width:100%}
   .crew-shortcuts .primary span{display:none}
-  .engagement .xp-ticket>div{padding:.8rem}
-  .engagement .xp-tools{gap:.5rem}
-  .engagement .xp-tools small{flex:1 1 10rem;font-size:.8rem}
+  .engagement .list-tools{gap:.5rem}
   .engagement .mission-list{padding:.75rem}
   .engagement .academy>summary{display:grid;grid-template-columns:58px minmax(0,1fr);padding:.85rem;gap:.7rem}
   .engagement .academy>summary strong{font-size:1.23rem;line-height:1.05;margin:.2rem 0}

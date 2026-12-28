@@ -596,12 +596,15 @@ async function missionSetup(t){
   };
   const task=(state,id)=>{const {scope,period,revision}=state.tasks.find(m=>m.id===id);
     return {action:'complete',id,scope,period,revision,done:true};};
-  return {...app,a,b,admin,request,read,manage,task};
+  const score=(email=alice,event=null)=>sqlite.prepare('SELECT coalesce(sum(delta),0) n FROM engagement_ledger WHERE email=? AND (? IS NULL OR event=?)').get(email,event,event).n;
+  return {...app,a,b,admin,request,read,manage,task,score};
 }
 test('engagement is private, reversible and independent of sales and commissions',async t=>{
-  const {a,b,read,request,task,call,sqlite}=await missionSetup(t);
+  const {a,b,read,request,task,call,sqlite,score}=await missionSetup(t);
   const start=await read();
-  assert.equal(start.lifetime.score,25);
+  assert.equal(score(),25);
+  assert.ok(!Object.hasOwn(start,'lifetime')&&!Object.hasOwn(start,'leaderboard')&&!Object.hasOwn(start,'badges'));
+  assert.ok(!Object.hasOwn(start.training,'xp')&&start.tasks.every(m=>!Object.hasOwn(m,'xp')));
   assert.equal(start.tasks.length,11);
   assert.equal(start.sales.faq[0][1],'Friday, 12 February 2027');
   assert.ok(start.sales.cards[6].response.includes('https://fixr.co/NIGHT_SHIFT'));
@@ -611,15 +614,17 @@ test('engagement is private, reversible and independent of sales and commissions
   const action=task(start,'story');
   const attempts=await Promise.all([request(action),request(action)]);
   assert.deepEqual(attempts.map(r=>r.status).sort(),[200,409]);
-  assert.equal((await read()).specific.score,50);
-  assert.equal((await read({},b)).lifetime.score,25);
+  assert.equal(score(alice,'NIGHT_SHIFT'),50);
+  assert.equal(score(bob),25);
   assert.equal((await request(task(start,'profile'))).status,403);
   const undo=task(await read(),'story');
-  assert.equal((await read({...undo,done:false})).lifetime.score,25);
+  await read({...undo,done:false});
+  assert.equal(score(),25);
   assert.equal((await request(action)).status,409);
-  assert.equal((await read(task(await read(),'story'))).lifetime.score,75);
+  await read(task(await read(),'story'));
+  assert.equal(score(),75);
   const login=await call('login',{email:alice,password});
-  assert.equal((await read({},login.headers.get('set-cookie').split(';')[0])).lifetime.score,75);
+  assert.equal((await read({},login.headers.get('set-cookie').split(';')[0])).tasks.find(m=>m.id==='story').status,'approved');
   assert.deepEqual(sqlite.prepare('SELECT * FROM crew_balance').all(),before);
   sqlite.prepare("UPDATE crew_links SET url='https://organiser.fixr.co/reps/1' WHERE user=?").run(alice);
   const missing=await read();
@@ -627,14 +632,15 @@ test('engagement is private, reversible and independent of sales and commissions
   assert.equal(missing.sales.cards[6].response,'');
 });
 test('quiz validates each answer, awards once and uses the assigned event playbook',async t=>{
-  const {read,request,manage,b}=await missionSetup(t);
+  const {read,request,manage,b,score}=await missionSetup(t);
   const base={event:'NIGHT_SHIFT'};
   const quiz={...base,action:'answer',question:0,answer:1};
   assert.equal((await request(quiz)).status,400);
   for(const step of [2,3])await read({...base,action:'advance',step});
   assert.equal((await read({...quiz,answer:0})).feedback.correct,false);
   for(const [question,answer] of [1,2,0].entries())await read({...quiz,question,answer});
-  assert.equal((await read(quiz)).lifetime.score,75);
+  await read(quiz);
+  assert.equal(score(),75);
   assert.equal((await read({},b)).training.answers,0);
   const result=await manage({action:'content',event:'NIGHT_SHIFT',reason:'Update venue',content:{
     date:'2027-02-12',pitch:'Come to {{venue_name}}',faq:{Venue:'The Baron'},cards:[]}});
@@ -643,10 +649,10 @@ test('quiz validates each answer, awards once and uses the assigned event playbo
   assert.notEqual((await read({},b)).sales.pitch,'Come to The Baron');
 });
 test('evidence is private and reviewed once, with audited reversals',async t=>{
-  const {read,request,manage,task,sqlite}=await missionSetup(t);
+  const {read,request,manage,task,sqlite,score}=await missionSetup(t);
   const proof={...task(await read(),'activate'),url:'https://example.org/proof',notes:'My rep account'};
   assert.equal((await request({...proof,image:'data:image/png;base64,AA=='})).status,400);
-  assert.equal((await read(proof)).lifetime.pending,50);
+  assert.equal((await read(proof)).tasks.find(m=>m.id==='activate').status,'pending');
   const pending=(await (await manage({})).json()).history[0];
   assert.equal((await (await manage({action:'pending',email:alice})).json()).pending.length,1);
   assert.equal((await (await manage({action:'pending',email:bob})).json()).pending.length,0);
@@ -657,13 +663,13 @@ test('evidence is private and reviewed once, with audited reversals',async t=>{
   const approval={action:'approve',...review,reason:'Confirmed'};
   assert.ok((await manage(approval)).ok);
   assert.equal((await manage(approval)).status,409);
-  assert.equal((await read()).lifetime.score,75);
+  assert.equal(score(),75);
   assert.ok((await manage({...approval,action:'reopen',revision:2})).ok);
-  assert.equal((await read()).lifetime.score,25);
+  assert.equal(score(),25);
   assert.ok(sqlite.prepare('SELECT count(*) n FROM mission_audit').get().n>=2);
 });
 test('assigned missions, archived history, London recurrence and FIXR revisions',async t=>{
-  const {read,manage,task,sqlite,request,b,call,admin}=await missionSetup(t);
+  const {read,manage,task,sqlite,request,b,call,admin,score}=await missionSetup(t);
   const mission={title:'Story challenge',category:'Social Media',xp:17,frequency:'daily',mode:'self',event:'NIGHT_SHIFT',
     assigned:[alice],status:'published',reason:'Campaign'};
   assert.ok((await manage({action:'save',...mission})).ok);
@@ -672,7 +678,7 @@ test('assigned missions, archived history, London recurrence and FIXR revisions'
   const action=task(await read(),id);
   assert.ok((await request(action)).ok);
   assert.ok((await manage({action:'save',...mission,id,status:'archived',xp:55})).ok);
-  assert.equal((await read()).specific.score,17);
+  assert.equal(score(alice,'NIGHT_SHIFT'),17);
   assert.equal((await request(action)).status,403);
   assert.equal(period('daily',Date.parse('2027-06-01T23:00Z')/1000),'2027-06-02');
   assert.equal(period('weekly',Date.parse('2027-10-31T23:30Z')/1000),'2027-10-25');
@@ -682,33 +688,31 @@ test('assigned missions, archived history, London recurrence and FIXR revisions'
   for(const sold of [1,1,0,2]){
     const result=await call('access/fixr-report',{rows:[[alice,sold]]},admin);
     assert.ok(result.ok,await result.clone().text());
-    assert.equal((await read()).specific.score,17+(sold?100:0));
+    assert.equal(score(alice,'NIGHT_SHIFT'),17+(sold?100:0));
   }
   assert.equal(sqlite.prepare("SELECT count(*) n FROM engagement_ledger WHERE reason LIKE 'Generate%'").get().n,3);
 });
 
 test('admin awards are idempotent, event scoped and reversible, with private rankings',async t=>{
-  const {manage,read,sqlite,request}=await missionSetup(t);
+  const {manage,read,sqlite,request,score}=await missionSetup(t);
   const award={action:'award',id:'award-1',email:alice,event:'NIGHT_SHIFT',xp:30,reason:'Helped with setup'};
   assert.ok((await manage(award)).ok);
   assert.equal((await manage(award)).status,409);
   const ledger=(await (await manage({email:alice})).json()).ledger;
   const reverse={action:'reverse',id:ledger[0].id,reason:'Correction'};
-  assert.equal((await read()).specific.score,30);
+  assert.equal(score(alice,'NIGHT_SHIFT'),30);
   assert.ok((await manage(reverse)).ok);
   assert.equal((await manage(reverse)).status,409);
-  assert.equal((await read()).specific.score,0);
+  assert.equal(score(alice,'NIGHT_SHIFT'),0);
   assert.equal((await manage({...award,id:'award-2',event:'other'})).status,400);
-  assert.equal((await read()).leaderboard.length,0);
+  assert.equal((await read()).leaderboard,undefined);
   assert.ok((await manage({action:'settings',reason:'Enable event rankings',board:'event',badges:[]})).ok);
-  const board=(await read()).leaderboard;
-  assert.equal(board.length,1);
-  assert.ok(!JSON.stringify(board).includes(alice));
+  assert.equal((await read()).leaderboard,undefined);
   assert.equal(sqlite.prepare("SELECT count(*) n FROM mission_audit WHERE action='award'").get().n,1);
   assert.equal((await request({action:'award',xp:99})).status,400);
 });
 test('scheduled releases, recurring caps and digest deduplication use London time',async t=>{
-  const {read,request,manage,task,env}=await missionSetup(t);
+  const {read,request,manage,task,env,score}=await missionSetup(t);
   const base={title:'Daily share',category:'Social Media',xp:9,frequency:'daily',mode:'self',event:'NIGHT_SHIFT',
     assigned:[alice],status:'published',reason:'Campaign',cap:1};
   assert.ok((await manage({...base,action:'save',starts:'2099-01-01T12:00'})).ok);
@@ -717,7 +721,7 @@ test('scheduled releases, recurring caps and digest deduplication use London tim
   assert.equal((await request(task(await read(),future.id))).status,409);
   assert.ok((await manage({...base,action:'save',id:future.id})).ok);
   assert.ok((await request(task(await read(),future.id))).ok);
-  assert.equal((await read()).specific.score,9);
+  assert.equal(score(alice,'NIGHT_SHIFT'),9);
   await read({action:'reminders',value:'daily'});
   env.RESEND_API_KEY='local-test';
   const sent=[];
@@ -730,6 +734,7 @@ test('scheduled releases, recurring caps and digest deduplication use London tim
   await sendMissionReminders(env,time);
   assert.equal(sent.length,1);
   assert.deepEqual(sent[0].to,[alice]);
+  assert.doesNotMatch(sent[0].text,/\bXP\b|achievement|score/i);
   await read({action:'reminders',value:'off'});
   await sendMissionReminders(env,time+86400000);
   assert.equal(sent.length,1);

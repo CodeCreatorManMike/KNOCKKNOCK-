@@ -87,11 +87,9 @@ function summary(ledger,tasks,history,event){
 const historyFields='id,mission,event,period,title,mode,xp,status,updated,feedback,revision';
 async function state(db,email,selected){
   await reconcile(db,email);
-  const [events,missions,history,ledger,settings,badges,training,profile,content,preferences]=await Promise.all([
+  const [events,missions,history,training,profile,content,preferences]=await Promise.all([
     eventsFor(db,email),all(db,`SELECT m.*,msg.body FROM mission_eligible m LEFT JOIN mission_messages msg ON msg.id=m.message WHERE email=? ORDER BY category,title`,email),
     all(db,'SELECT '+historyFields+' FROM mission_progress WHERE email=? ORDER BY updated DESC,id DESC',email),
-    all(db,'SELECT * FROM engagement_ledger WHERE email=? ORDER BY id DESC',email),
-    one(db,"SELECT value FROM engagement_settings WHERE key='leaderboard'"),all(db,'SELECT * FROM engagement_badges WHERE enabled=1 ORDER BY threshold'),
     one(db,'SELECT step,answers FROM sales_training WHERE email=?',email),one(db,names+' WHERE u.email=?',email),config(db),
     one(db,'SELECT reminders FROM engagement_preferences WHERE email=?',email)
   ]);
@@ -99,24 +97,17 @@ async function state(db,email,selected){
   check(!selected||event?.id===selected,'This event is not assigned to you.',403);
   const current=event?.id||'';
   const tasks=opportunities(missions,history,nowSeconds());
-  const lifetime=summary(ledger,tasks,history),specific=summary(ledger,tasks,history,current);
   const displayName=profile?.displayName?.includes('@')?'':profile?.displayName||'';
   const link=personal(event?.url);
   const sales=event?eventContent({...event,displayName,link},content):null;
-  const visible=tasks.filter(m=>!m.scope||m.scope===current).map(m=>({...m,email:undefined,
+  const visible=tasks.filter(m=>!m.scope||m.scope===current).map(({xp,...m})=>({...m,email:undefined,
     caption:m.body&&sales?sales.render(m.body):'',body:undefined}));
-  const board=settings.value;
   const trainingMission=tasks.find(m=>m.id==='talk-v1');
   const trainingAward=history.find(h=>h.mission==='talk-v1'&&h.status==='approved');
-  const leaderboard=board==='off'||(board==='event'&&!event)?[]:await all(db,`SELECT CASE WHEN n.displayName IS NULL OR trim(n.displayName)='' OR instr(n.displayName,'@')>0 THEN 'Promoter '||u.rowid ELSE n.displayName END name,
-    coalesce((SELECT sum(delta) FROM engagement_ledger WHERE email=u.email AND (?='' OR event=?)),0) score,
-    (SELECT count(*) FROM mission_progress WHERE email=u.email AND status='approved' AND (?='' OR event=?)) completed
-    FROM crew_users u JOIN (${names}) n ON n.email=u.email WHERE ?='' OR EXISTS(SELECT 1 FROM crew_links WHERE user=u.email AND event=?)
-    ORDER BY score DESC,completed DESC,u.rowid LIMIT 50`,...Array(6).fill(board==='event'?current:''));
-  return {event:current,events:events.map(({id,name})=>({id,name})),link,qr:qrImage(link),tasks:visible,lifetime,specific,
-    recent:history.filter(h=>h.status==='approved').slice(0,5),badges:badges.map(b=>({...b,earned:b.threshold?lifetime.score>=b.threshold:history.some(h=>h.status==='approved')})),
-    board,leaderboard,reminders:preferences?.reminders||'off',sales,training:{...training,step:training?.step||1,answers:training?.answers||0,
-      xp:trainingAward?.xp||trainingMission?.xp||0,enabled:Boolean(trainingAward||trainingMission&&trainingMission.status!=='upcoming'&&trainingMission.status!=='expired'),questions:questions.map(([question,options])=>({question,options}))}};
+  return {event:current,events:events.map(({id,name})=>({id,name})),link,qr:qrImage(link),tasks:visible,
+    recent:history.filter(h=>h.status==='approved').slice(0,5).map(({title,updated})=>({title,updated})),
+    reminders:preferences?.reminders||'off',sales,training:{...training,step:training?.step||1,answers:training?.answers||0,
+      enabled:Boolean(trainingAward||trainingMission&&trainingMission.status!=='upcoming'&&trainingMission.status!=='expired'),questions:questions.map(([question,options])=>({question,options}))}};
 }
 async function trainingAction(db,email,d){
   check(await one(db,'SELECT 1 FROM crew_links WHERE user=? AND event=?',email,d.event),'Select an assigned event.',403);
@@ -275,7 +266,7 @@ function saveContent(d){
 export async function adminMissions(db,actor,d){
   if(!d.action||d.action==='read')return management(db,d);
   if(d.action==='pending'){
-    const pending=await all(db,`SELECT p.id,p.revision,p.xp,p.title,e.notes,e.url,e.image
+    const pending=await all(db,`SELECT p.id,p.revision,p.title,e.notes,e.url,e.image
       FROM mission_progress p JOIN mission_evidence e ON e.progress=p.id AND e.revision=p.revision
       WHERE p.email=? AND p.status='pending' ORDER BY p.updated`,d.email);
     return {pending};
@@ -348,8 +339,6 @@ export async function sendMissionReminders(env,scheduledTime){
   const users=await all(db,`SELECT p.* FROM engagement_preferences p JOIN crew_users u USING(email) WHERE reminders!='off'`);
   const history=await all(db,'SELECT email,'+historyFields+' FROM mission_progress');
   const tasks=opportunities(await all(db,'SELECT * FROM mission_eligible'),history,now);
-  const badges=await all(db,'SELECT * FROM engagement_badges WHERE enabled=1');
-  const scores=await all(db,'SELECT email,sum(delta) score FROM engagement_ledger GROUP BY email');
   for(const user of users){
     const {email,reminders}=user;
     const key=period(reminders,now);
@@ -357,16 +346,14 @@ export async function sendMissionReminders(env,scheduledTime){
     const cutoff=now-(reminders==='weekly'?604800:86400);
     const active=tasks.filter(m=>m.email===email&&['open','reopened','rejected'].includes(m.status));
     const updates=history.filter(h=>h.email===email&&h.mode==='evidence'&&h.updated>=cutoff&&['approved','rejected'].includes(h.status));
-    const score=scores.find(s=>s.email===email)?.score||0;
-    const earned=badges.filter(b=>b.threshold?score>=b.threshold:history.some(h=>h.email===email&&h.status==='approved'));
     const lines=[...updates.map(h=>h.title+' · '+h.status),...active.slice(0,10).map(m=>[m.campaign,m.title,
       m.ends?'Due '+local(m.ends).slice(0,16).replace('T',' ')+' UK':''].filter(Boolean).join(' · '))];
-    if(!lines.length&&!earned.length)continue;
+    if(!lines.length)continue;
     const claimed=await run(db,'INSERT OR IGNORE INTO engagement_delivery(email,notice) VALUES(?,?)',email,key);
     if(!claimed.meta.changes)continue;
     try{
-      await sendPromoterEmail(env,email,'Your Knock Knock missions',[
-        ...lines,...earned.map(b=>'Achievement · '+b.name),'Your engagement score · '+score+' XP',
+      await sendPromoterEmail(env,email,'Your Knock Knock to-do list',[
+        ...lines,
         'https://knockknockox.com/crew/#missions'
       ].join('\n'));
     }catch(error){

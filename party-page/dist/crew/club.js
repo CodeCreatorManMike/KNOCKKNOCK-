@@ -1,4 +1,4 @@
-import { mountMissions } from './missions.js?v=2';
+import { mountMissions } from './missions.js?v=3';
 import { fillCup } from './cupman.js';
 const $ = id => document.getElementById(id);
 const tierArt = ['/assets/sticker-cup.webp','/assets/sticker-camera.webp','/instagram/runner-ice-cube.jpg','/assets/disco-ball-360.webp'];
