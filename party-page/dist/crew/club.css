@@ -79,7 +79,7 @@ h1,h2,h3,p{margin:0}h1,.entry-form h2,.section-head h2,.score-content h2,.linkca
 .kit-folders details{margin:0;min-width:0;order:-1}
 .kit-folders summary{order:-1}
 @media(max-width:520px){.kit-folders details,.kit-folders summary{order:0}}
-.kit-folders details[open],.kit-folders .announcement-posters,.kit-folders #announcement-assets{display:contents}
+.kit-folders details[open],.kit-folders .announcement-posters,.kit-folders #announcement-assets,.kit-folders #story-assets{display:contents}
 .kit-folders details[open]::details-content{display:contents}
 .kit-folders summary{width:100%;min-height:142px}
 .kit-folders figure,.kit-folders article{min-width:0;overflow-wrap:anywhere}
@@ -99,3 +99,7 @@ h1,h2,h3,p{margin:0}h1,.entry-form h2,.section-head h2,.score-content h2,.linkca
 #request-form{display:grid;gap:14px;max-width:460px;margin-top:16px}
 #request-form label{display:grid;gap:6px;font-weight:bold}
 #request-form input{width:100%;padding:12px;border:var(--stroke);border-radius:8px;background:#fffdf4}
+
+.story-folder summary{background:#ffc6db}
+.story-folder .folder-art,.story-folder .folder-art::before{background:#fff1bb}
+.kit-folders .story-folder .announcement-posters img{height:auto;aspect-ratio:9/16}

@@ -335,7 +335,9 @@ function renderAccount(data) {
     row.append(title,content); return row;
   }
   $('announcement-assets').replaceChildren(...assets.filter(isAnnouncement).map(assetCard));
-  $('campaign-assets').replaceChildren(...assets.filter(asset => !isAnnouncement(asset)).map(assetCard));
+  const campaignAssets = assets.filter(asset => !isAnnouncement(asset));
+  $('story-assets').replaceChildren(...campaignAssets.filter(asset => asset.kind === 'story').map(assetCard));
+  $('campaign-assets').replaceChildren(...campaignAssets.filter(asset => asset.kind !== 'story').map(assetCard));
   renderTicketPerks(data);
   if (justUnlocked) {
     announceSale(true);
