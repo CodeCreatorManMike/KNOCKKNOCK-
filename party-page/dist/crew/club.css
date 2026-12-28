@@ -102,4 +102,6 @@ h1,h2,h3,p{margin:0}h1,.entry-form h2,.section-head h2,.score-content h2,.linkca
 
 .story-folder summary{background:#ffc6db}
 .story-folder .folder-art,.story-folder .folder-art::before{background:#fff1bb}
-.kit-folders .story-folder .announcement-posters img{height:auto;aspect-ratio:9/16}
+.countdown-folder summary{background:#d6edbd}
+.countdown-folder .folder-art,.countdown-folder .folder-art::before{background:#ffdc80}
+.kit-folders :is(.story-folder,.countdown-folder) .announcement-posters img{height:auto;aspect-ratio:9/16}
