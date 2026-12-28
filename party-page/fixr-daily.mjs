@@ -31,14 +31,15 @@ export async function syncFixrDaily(env, scheduledTime, manual=false) {
   let stage='Check FIXR authentication and report totals';
   try {
     if (!env.FIXR_REP_REPORT_URL && !env.FIXR_BROWSERBASE) throw Error('Missing connection');
-    let rows,repIds,finance;
+    let rows,repIds,finance,event;
     if (env.FIXR_BROWSERBASE) {
       const {results:known}=await db.prepare("SELECT rep_id,email FROM crew_fixr_reps WHERE event='NIGHT_SHIFT' AND rep_id NOT LIKE 'csv-%'").all();
       stage='Browserbase configuration unavailable';
       const config=JSON.parse(env.FIXR_BROWSERBASE);
       if(!config.apiKey || !config.projectId || !config.contextId) throw Error('Configuration incomplete');
       stage='Browserbase connection failed';
-      const report=await browserReport(config,known);
+      const report=await browserReport(config,known,true);
+      event=report.event;
       rows=report.rows;
       repIds=report.repIds;
       finance=report.finance;
@@ -66,11 +67,18 @@ export async function syncFixrDaily(env, scheduledTime, manual=false) {
         SUM(b.confirmed<b.reserved) on_hold FROM crew_payouts p JOIN crew_balance b ON b.email=p.user
         WHERE p.status='pending' AND p.bank IS NOT NULL`).first();
     const detail=report.count+' reps · '+report.sold+' sales · '+summary.unmatched+' unmatched profiles · '+summary.unassigned+' unassigned sales';
-    const issue=env.FIXR_BROWSERBASE && (!finance || finance.commission!==report.sold*100);
+    const validEvent=event && finance && event.gross>=finance.gross && event.tickets>=report.sold;
+    const issue=env.FIXR_BROWSERBASE && (!validEvent || finance.commission!==report.sold*100);
     const subject=summary.unassigned || issue ? 'FIXR refreshed — review sales or commission' : 'FIXR dashboards refreshed';
     const money=finance?' · £'+(finance.gross/100).toFixed(2)+' rep revenue · £'+(finance.commission/100).toFixed(2)+' commission':' · No verified revenue breakdown';
-    const warning=issue?' Check FIXR revenue and commission against the £1 rate.':'';
+    const warning=validEvent?' · £'+(event.gross/100).toFixed(2)+' event revenue'+(issue?' · Check commission rate':''):
+      ' · Finance refresh incomplete. Check FIXR event totals.';
+
     await db.batch([
+      ...(validEvent?[db.prepare(`INSERT INTO finance_fixr(day,checked,tickets,gross,commission)
+        VALUES(?,unixepoch(),?,?,?) ON CONFLICT(day) DO UPDATE SET
+        checked=excluded.checked,tickets=excluded.tickets,gross=excluded.gross,commission=excluded.commission`)
+        .bind(day,event.tickets,event.gross,finance.commission)]:[]),
       ...(finance?[db.prepare(`INSERT OR REPLACE INTO crew_rep_finance
         SELECT 'NIGHT_SHIFT',MAX(reported_at),SUM(sold),?,? FROM crew_fixr_reps
         WHERE event='NIGHT_SHIFT' HAVING COUNT(*)=? AND SUM(sold)=?`)

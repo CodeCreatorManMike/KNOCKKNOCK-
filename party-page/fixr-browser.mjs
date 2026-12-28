@@ -140,12 +140,33 @@ export async function readReport(browser,known) {
   return {rows,repIds:records.map(row=>row[0]),count:summary.count,finance:summary.finance};
 }
 
-export async function browserReport(config,known) {
+export async function eventRevenue(browser) {
+  const url=overview.replace('/reps/overview','');
+  await browser.send('Page.navigate',{url});
+  return waitForPage(browser,`(() => {
+    if(location.href.split('?')[0]!==${JSON.stringify(url)}) return null;
+    const text=document.body?.innerText||'';
+    if(!text.includes('NIGHT SHIFT (KNOCK KNOCK)') || !text.includes('Sales (all time)'))return null;
+    const total=text.match(/Tickets sold\\s+(\\d+)\\s+of (\\d+)\\s+(\\d+) remaining/);
+    const revenue=text.match(/Revenue\\s+£([\\d,]+)\\.(\\d{2})\\s+All time/);
+    if(!total||!revenue||Number(total[1])+Number(total[3])!==Number(total[2]))return null;
+    const tickets=Number(total[1]);
+    const gross=Number(revenue[1].replaceAll(',',''))*100+Number(revenue[2]);
+    const bands=[...text.matchAll(/(\\d+) \\/ (\\d+)\\s+£([\\d,]+)\\.(\\d{2})/g)];
+    if(!bands.length || bands.reduce((n,b)=>n+Number(b[1]),0)!==tickets ||
+      bands.reduce((n,b)=>n+Number(b[3].replaceAll(',',''))*100+Number(b[4]),0)!==gross)return null;
+    return {tickets,gross};
+  })()`);
+}
+
+export async function browserReport(config,known,withFinance=false) {
   const session=await startSession(config);
   let browser;
   try {
     browser=await connect(session).catch(()=>{throw Error("Browser connection failed.");});
-    return await readReport(browser,known);
+    const report=await readReport(browser,known);
+    if(withFinance) report.event=await eventRevenue(browser).catch(()=>null);
+    return report;
   } finally {
     browser?.close();
     await releaseSession(config,session.id).catch(()=>{});

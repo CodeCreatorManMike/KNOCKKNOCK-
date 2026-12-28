@@ -19,7 +19,7 @@ const dates=result=>result.log.rows.filter(row=>row.subscription).map(row=>row.d
 function setup(t) {
   const sqlite=new DatabaseSync(':memory:');
   t.after(()=>sqlite.close());
-  for(const file of ['crew.sql','crew-rewards.sql','crew-fixr-reps.sql','crew-sales-sheet.sql','crew-ticket-perks.sql','finance.sql']) sqlite.exec(readFileSync(new URL(file,import.meta.url),'utf8'));
+  for(const file of ['crew.sql','crew-rewards.sql','crew-fixr-reps.sql','crew-sales-sheet.sql','crew-ticket-perks.sql','finance.sql','finance-fixr.sql']) sqlite.exec(readFileSync(new URL(file,import.meta.url),'utf8'));
   const env={DB:localD1(sqlite),CREW_ACCESS_PASSWORD:password,CREW_ADMIN_TOKEN:randomUUID()};
   const call=(route,body={},{cookie,headers={}}={})=>handleCrew(new Request(origin+'/api/crew/'+route,{method:'POST',
     body:typeof body==='string'?body:JSON.stringify(body),headers:{origin,'content-type':'application/json',...(cookie && {cookie}),...headers}}),env);
@@ -36,7 +36,7 @@ test('P&L adds up at every subtotal, and refunds and discounts reduce net sales'
   const result=books({entries:Object.entries(lines).map(([line,amount])=>entry('2027-02-12',line,amount))});
   const expected={'net-sales':130000,'total-cost-of-sales':62000,'gross-profit':68000,'total-operating':19000,'before-other':49000,'total-other':3000,'net-profit':46000};
   for(const [id,amount] of Object.entries(expected)) assert.deepEqual(totals(result,id),[amount,0,0],id);
-  assert.equal(result.pnl.filter(row=>row.type==='line').length,24);
+  assert.equal(result.pnl.filter(row=>row.type==='line').length,25);
   assert.equal(result.summary.netSales,130000);
   assert.equal(result.summary.costs,84000);
   assert.equal(result.summary.netProfit,46000);
@@ -129,7 +129,7 @@ test('entries can be added, edited, exported and deleted',async t=>{
   view=await send('view',{});
   assert.equal(view.summary.owed,0);
   assert.equal(view.summary.receiptsMissing,0);
-  await send('entry',{...first,line:'tickets'});
+  await send('entry',{...first,line:'tickets',event:'Other night'});
   assert.equal(sqlite.prepare('SELECT paid_by FROM finance_entries').get().paid_by,'','money in has no payer');
   for(const bad of [{amount:'0'},{amount:'-5'},{amount:'12,50'},{amount:'1.234'},{amount:5},{date:'2027-02-30'},{date:'2999-01-01'},{line:'nope'},{line:'constructor'},{what:' '},{id:'x'},{receipt:'lost'}])
     assert.equal((await send('entry',cost(bad))).status,400,JSON.stringify(bad));
@@ -172,4 +172,20 @@ test('live plan includes three price bands and caps incremental bonus exposure',
   assert.equal(plan.headroom,213500);
   assert.equal(plan.paid,240);
   assert.equal(plan.reducedHeadroom,165150);
+});
+
+test('FIXR snapshots contribute only daily changes and reconcile downwards',async t=>{
+  const {sqlite,call,signIn}=setup(t);
+  const cookie=await signIn();
+  const save=sqlite.prepare('INSERT OR REPLACE INTO finance_fixr VALUES(?,?,?,?,?)');
+  save.run('2026-12-01',1796100000,24,9000,900);
+  save.run('2026-12-01',1796100000,24,9000,900);
+  save.run('2026-12-02',1796200000,25,9500,1000);
+  save.run('2026-12-03',1796300000,24,9000,900);
+  const result=await (await call('finance/view',{},{cookie})).json();
+  assert.equal(result.summary.netSales,9000);
+  assert.equal(result.summary.netProfit,8100);
+  assert.equal(result.log.rows.length,6);
+  assert.equal(result.plan.eventReport.tickets,24);
+  assert.equal((await call('finance/entry',cost({line:'tickets'}),{cookie})).status,400);
 });

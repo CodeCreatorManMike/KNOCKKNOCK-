@@ -51,7 +51,7 @@ function setup(t) {
   const sqlite = new DatabaseSync(':memory:');
   t.after(() => sqlite.close());
   sqlite.exec(schema);
-  for (const file of ['crew-health.sql','crew-starters.sql','crew-rewards.sql','crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql','crew-ticket-perks.sql','crew-password-reset.sql','crew-fixr-reps.sql','crew-sales-sheet.sql']) {
+  for (const file of ['finance-fixr.sql','crew-health.sql','crew-starters.sql','crew-rewards.sql','crew-access-history.sql','crew-invite-delivery.sql','crew-operations.sql','crew-ticket-perks.sql','crew-password-reset.sql','crew-fixr-reps.sql','crew-sales-sheet.sql']) {
     sqlite.exec(readFileSync(new URL(file, import.meta.url), 'utf8'));
   }
   const env = {

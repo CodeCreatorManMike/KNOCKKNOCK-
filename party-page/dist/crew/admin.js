@@ -200,7 +200,9 @@ async function connections(){
   const outOfDate=matched.filter(p=>fresh && p.reported_at<Date.parse(today)/1000);
   const issues=errors.length+unassigned.length+outOfDate.length;
   const codeStatus=p=>p.redeemed?'Claimed':p.ready?'Ready in Backstage':p.queued?'Queued':'Pending';
-  const healthError=overdue||!data.browser||issues||!data.boards||!data.resend||q.retries||q.inviteIssues||
+  const financeLate=!q.finance || now-q.finance>93600 ||
+    (new Date(now*1000).getUTCHours()>=8 && q.finance<Date.parse(today)/1000);
+  const healthError=financeLate||overdue||!data.browser||issues||!data.boards||!data.resend||q.retries||q.inviteIssues||
     q.mail+q.sales+q.support+q.forms+q.payouts+q.supportBoard||stale('scheduler',900)||
     monitorLate||check('scheduler')?.state?.startsWith('Failed')||
     ['reset','changed'].some(s=>check(s)?.state==='failed');
@@ -214,6 +216,7 @@ async function connections(){
     <p>${unassigned.length} selling reps without a login · ${outOfDate.length} stale records · ${pending.length} logins without a FIXR match</p>
     <div class="grid">
       ${card('FIXR · '+(data.browser?'Browserbase':'Check setup'),report?.detail||'Awaiting report',overdue||!!issues||!data.browser)}
+      ${card('FIXR finance',time(q.finance)+(financeLate?' · Refresh overdue':' · Event revenue checked'),financeLate)}
       ${card('Resend',data.resend?'Configured · last team email '+time(q.accepted):'Missing key',!data.resend)}
       ${card('Password reset email',activity('reset'),check('reset')?.state==='failed')}
       ${card('Password change confirmation',activity('changed'),check('changed')?.state==='failed')}

@@ -71,13 +71,18 @@ function renderPlan() {
     row('Remaining after logged event costs',money(p.headroom)+' · '+plain(p.costs)+' costs booked to Night Shift'),
     row('If free tickets use capacity',p.starter+' reserved starters + up to '+p.extra+' extra · '+p.paid+' paid · '+money(p.reducedHeadroom)+' remaining'),
     node('p',{className:'hint',textContent:'Scenario assumes free tickets replace the cheapest seats first and every paid ticket earns commission. Allow for unlogged fees, taxes and costs before relying on the balance.'}),
+    node('h2',{textContent:'Night Shift sales'}),
+    p.eventReport && Date.now()/1000-p.eventReport.checked>93600?node('p',{textContent:'FIXR revenue refresh overdue. Showing the last verified figures.'}):null,
+    p.eventReport?row('FIXR · '+new Date(p.eventReport.checked*1000).toLocaleString('en-GB'),
+      p.eventReport.tickets+' tickets including free entry · '+plain(p.eventReport.gross)+' revenue · '+plain(p.eventReport.commission)+' commission · '+money(p.eventReport.gross-p.eventReport.commission)+' before other costs'):row('Event revenue','Awaiting the first verified report'),
+    node('p',{className:'hint',textContent:p.overlap?'Manual Night Shift entries found. Review them before importing sales.':'Daily FIXR totals feed the ledger and P&L. The first entry is the opening balance. These figures show sales before bank settlement.'}),
     node('h2',{textContent:'Live promoter position'}),
     row('FIXR · '+stamp,p.sold+' attributed sales · '+p.matched+' of '+p.reps+' reps matched · '+p.users+' registered'),
     p.repRevenue==null?row('Estimated FIXR commission',plain(p.sold*100)):
       row('FIXR rep revenue',plain(p.repRevenue)+' gross · '+plain(p.commission)+' commission · '+money(p.repRevenue-p.commission)+' before bonuses and costs'),
     row('Lifetime bonuses',plain(p.earned)+' earned · '+plain(p.confirmed)+' verified · '+plain(p.pending)+' requested · '+plain(p.paidOut)+' paid'),
     row('Starter codes',p.active+' marked active of '+p.codes+' reserved in Backstage'),
-    node('p',{className:'hint',textContent:'Rep sales cover only attributed tickets. Paid bonuses flow into the cash ledger once. Record actual ticket income and other expenses separately.'}),
+    node('p',{className:'hint',textContent:'Rep sales are included in event revenue. Paid bonuses flow into the ledger once. Record other expenses separately.'}),
     node('a',{href:'/crew/admin.html?page=payouts',textContent:'Review bonus requests ↗'}));
 }
 function renderSummary() {
@@ -195,7 +200,7 @@ function renderLog() {
       node('div',{},node('b',{textContent:row.what}),node('p',{textContent:[line.name.replace('Less: ',''),row.event,line.spend && 'Paid by '+row.paid_by,row.notes].filter(Boolean).join(' · ')}),
         row.subscription?pill('Subscription'):null,personal?pill(row.paid_back?'Paid back':'Not paid back',row.paid_back?'':'warn'):null,row.receipt==='missing'?pill('Receipt missing','warn'):null),
       node('span',{className:'amount',textContent:income?plain(row.amount):'('+plain(row.amount)+')'}),
-      row.line==='bonuses'?pill('Paid · automatic'):node('div',{className:'buttons'},edit,row.subscription?null:deleteButton('entry-delete',row.id,row.what)));
+      row.automatic?pill('FIXR · automatic'):row.line==='bonuses'?pill('Paid · automatic'):node('div',{className:'buttons'},edit,row.subscription?null:deleteButton('entry-delete',row.id,row.what)));
   }):[node('li',{className:'empty',textContent:filtered?'Nothing matches these filters.':'Nothing logged yet. Use + Add to put in your first cost.'})]));
   el('more').hidden=rows.length<=shown;
 }
@@ -227,7 +232,7 @@ function openEntry(row) {
   form.reset(); form.querySelector('.message').textContent='';
   el('entry-title').textContent=row?'Edit':'Add money in or out';
   form.dataset.id=row?.id || crypto.randomUUID();
-  fill(fields.line,[option('','Choose one'),...lineGroups(books.sections.map(s=>({...s,lines:s.lines.filter(l=>l.id!=='bonuses')})))],row?.line || '');
+  fill(fields.line,[option('','Choose one'),...lineGroups(books.sections.map(s=>({...s,lines:s.lines.filter(l=>!['bonuses','commission'].includes(l.id))})))],row?.line || '');
   setPayers(form,row?.paid_by || BUSINESS);
   el('events').replaceChildren(...books.events.map(name=>option(name,name)));
   fields.date.max=books.today; fields.date.value=row?.date || books.today;
@@ -246,7 +251,7 @@ function openSub(sub) {
   el('sub-title').textContent=sub?'Edit subscription':'Add subscription';
   el('price-hint').hidden=!sub?.paid;
   form.dataset.id=sub?.id || crypto.randomUUID();
-  fill(fields.line,lineGroups(books.sections.slice(1).map(s=>({...s,lines:s.lines.filter(l=>l.id!=='bonuses')}))),sub?.line || 'subscriptions');
+  fill(fields.line,lineGroups(books.sections.slice(1).map(s=>({...s,lines:s.lines.filter(l=>!['bonuses','commission'].includes(l.id))}))),sub?.line || 'subscriptions');
   setPayers(form,sub?.paid_by || BUSINESS);
   if(sub) { for(const key of ['service','purpose','billing','status','starts','ends','paid_back_to']) fields[key].value=sub[key]; fields.price.value=sub.price?pounds(sub.price):''; }
   syncSub(); el('sub-dialog').showModal(); fields[sub?'price':'service'].focus();
@@ -293,6 +298,7 @@ setInterval(async()=>{
     if(version===viewNumber && !document.querySelector('dialog[open],.cell input')) {
       books=data;
       render();
+      if(el('message').textContent==='Finance refresh delayed. Retrying shortly.') say('');
     }
   } catch { say('Finance refresh delayed. Retrying shortly.'); }
 },60000);

@@ -8,7 +8,7 @@ const SECTIONS=[
     ['tickets','Ticket sales'],['venue-deals','Venue deals'],['merch-sales','Merch sales'],['sponsorship','Sponsorship'],
     ['refunds','Less: Refunds'],['discounts','Less: Discounts & free entry']]},
   {id:'cost-of-sales',name:'Cost of Sales',lines:[
-    ['bonuses','Promoter bonuses'],['venue-hire','Venue hire'],['performers','DJs & performers'],['production','Event production'],
+    ['commission','FIXR commission'],['bonuses','Promoter bonuses'],['venue-hire','Venue hire'],['performers','DJs & performers'],['production','Event production'],
     ['photo','Photo & video'],['staff','Staff & security'],['merch-stock','Merch stock']]},
   {id:'operating',name:'Operating Expenses',lines:[
     ['marketing','Marketing & ads'],['print','Print & posters'],['branding','Branding & design'],
@@ -152,7 +152,7 @@ function csv(books) {
   for(const row of books.log.rows) {
     const line=LINES.get(row.line), personal=line.spend && row.paid_by!==BUSINESS;
     rows.push([ukDate(row.date),row.what,line.name.replace('Less: ',''),pounds(row.amount),pounds(row.amount*line.sign),
-      row.paid_by,personal?(row.paid_back?'Yes':'Not yet'):'',row.receipt,row.event,row.notes,row.subscription?'Subscription':'Log']);
+      row.paid_by,personal?(row.paid_back?'Yes':'Not yet'):'',row.receipt,row.event,row.notes,row.automatic?'FIXR':row.subscription?'Subscription':'Log']);
   }
   return '﻿'+rows.map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n';
 }
@@ -218,18 +218,36 @@ export function eventPlan(prices,stats,tiers,books) {
     return (p.quantity-used)*p.price;
   }));
   const paid=Math.max(0,capacity-complimentary);
-  const costs=sum(books.log.rows.filter(row=>row.event===LAUNCH.name && LINES.get(row.line).cost && row.line!=='bonuses').map(r=>r.amount));
+  const costs=sum(books.log.rows.filter(row=>row.event===LAUNCH.name && LINES.get(row.line).cost && !['bonuses','commission'].includes(row.line)).map(r=>r.amount));
   return {prices,capacity,gross,maximumBonus,starter,extra,paid,reducedGross,costs,
     headroom:gross-capacity*100-maximumBonus-costs,
     reducedHeadroom:reducedGross-paid*100-Math.floor(paid*rate)-costs,
     ...stats};
 }
 
+// Each report is cumulative. Only the change since the previous report
+// belongs in the ledger, including negative corrections and refunds.
+export function fixrEntries(snapshots) {
+  const entries=[];
+  let previous={gross:0,commission:0};
+  for(const report of snapshots) {
+    for(const [key,line,label] of [['gross','tickets','FIXR ticket sales'],['commission','commission','FIXR rep commission']]) {
+      const amount=report[key]-previous[key];
+      if(!amount) continue;
+      entries.push({id:'fixr-'+key+'-'+report.day,date:report.day,what:label,line,amount,
+        paid_by:BUSINESS,paid_back:0,receipt:'',event:LAUNCH.name,notes:'Daily change in the all-time FIXR report',
+        created:new Date(report.checked*1000).toISOString(),automatic:true});
+    }
+    previous=report;
+  }
+  return entries;
+}
+
 export async function handleFinance(action,data,db,{check,reply,today=londonToday()}) {
   const read=readers(data,check);
   if(action==='view' || action==='csv') {
     const filter=read.filter();
-    const [entries,subscriptions,manual,prices,totals,tiers]=(await db.batch([
+    const [entries,subscriptions,manual,prices,totals,tiers,snapshots]=(await db.batch([
       db.prepare(`SELECT id,date,what,line,amount,paid_by,paid_back,receipt,event,notes,created FROM finance_entries UNION ALL
         SELECT p.id,substr(t.paid_at,1,10),'Promoter bonus · '||p.id,'bonuses',p.amount,
           'Business account',0,'missing','','',t.paid_at
@@ -252,11 +270,16 @@ export async function handleFinance(action,data,db,{check,reply,today=londonToda
         (SELECT COALESCE(SUM(amount),0) FROM crew_payouts WHERE status='pending' AND bank IS NOT NULL) pending,
         (SELECT COALESCE(SUM(amount),0) FROM crew_payouts WHERE status='paid') paidOut`),
       db.prepare('SELECT tickets,bonus FROM crew_milestones ORDER BY tickets'),
+      db.prepare('SELECT * FROM finance_fixr ORDER BY day'),
     ])).map(result=>result.results);
+    const overlap=entries.some(r=>r.event===LAUNCH.name && ['tickets','refunds','discounts','commission'].includes(r.line));
+    if(!overlap) entries.push(...fixrEntries(snapshots));
     const books=buildBooks({entries,subscriptions,manual},today,filter);
     if(action==='view') {
       books.plan=eventPlan(prices,totals[0],tiers,filter.year||filter.line||filter.event?
         buildBooks({entries,subscriptions,manual},today):books);
+      books.plan.eventReport=snapshots.at(-1)??null;
+      books.plan.overlap=overlap;
       return reply(books);
     }
     return new Response(csv(books),{headers:{'Content-Type':'text/csv; charset=utf-8','Cache-Control':'private, no-store',
@@ -264,7 +287,8 @@ export async function handleFinance(action,data,db,{check,reply,today=londonToda
   }
   if(action==='entry') {
     const line=read.line(), id=read.id(), date=read.date('date','Date',true);
-    check(line.id!=='bonuses',400,'Promoter bonuses are recorded automatically.');
+    check(!['bonuses','commission'].includes(line.id),400,'This cost is recorded automatically.');
+    check(String(data.event||'').trim().toLowerCase()!==LAUNCH.name.toLowerCase() || !['tickets','refunds','discounts'].includes(line.id),400,'Night Shift ticket revenue is imported from FIXR.');
     check(date<=today,400,'That date is in the future. Put forecasts straight into the P&L instead.');
     const amount=read.money('amount','Amount');
     check(amount>0,400,'Amount must be more than zero.');
@@ -282,7 +306,7 @@ export async function handleFinance(action,data,db,{check,reply,today=londonToda
   }
   if(action==='subscription') {
     const line=read.line(true), id=read.id(), service=read.text('service',100,'Service',true);
-    check(line.id!=='bonuses',400,'Promoter bonuses are recorded automatically.');
+    check(!['bonuses','commission'].includes(line.id),400,'This cost is recorded automatically.');
     const billing=read.choice('billing',Object.keys(STEP),'Choose how often it bills.');
     const status=read.choice('status',['active','trial','check','cancelled'],'Choose a status.');
     const price=read.money('price','Price',false), start=read.date('starts','First payment date'), end=read.date('ends','End date');

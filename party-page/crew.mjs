@@ -304,6 +304,7 @@ export async function handleCrew(request,env,ctx) {
             ORDER BY r.sold DESC,a.email`),
           db.prepare('SELECT service,checked,state FROM crew_health'),
           db.prepare(`SELECT (SELECT count(*) FROM crew_sheet_access) sheet,
+            (SELECT max(checked) FROM finance_fixr) finance,
             (SELECT max(sent_at) FROM crew_mail) accepted,
             (SELECT max(attempted) FROM crew_invite_delivery WHERE state='sent') invited,
             (SELECT count(*) FROM crew_invite_delivery WHERE state IN ('failed','unconfirmed')) inviteIssues,
