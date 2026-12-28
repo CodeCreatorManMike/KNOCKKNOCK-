@@ -195,6 +195,7 @@ function passwordMailTask(ctx,task,db,service) {
   return ctx ? ctx.waitUntil(delivery) : delivery;
 }
 
+import {adminMissions,promoterMissions} from './engagement.mjs';
 export async function handleCrew(request,env,ctx) {
   try {
     const url=new URL(request.url), path=url.pathname.slice('/api/crew/'.length), db=env.DB;
@@ -221,9 +222,10 @@ export async function handleCrew(request,env,ctx) {
     if(request.method==='POST') {
       requireValue(!request.headers.get('Origin') || request.headers.get('Origin')===url.origin,403,'Use the promoter portal.');
       requireValue(request.headers.get('Content-Type')?.split(';')[0]==='application/json',415,'JSON required.');
+      const limit=path==='missions'?715000:path==='access/missions'?120000:8192;
       let body='';
       for await (const chunk of request.body || []) {
-        requireValue(body.length+chunk.length<=8192,413,'Request too large.');
+        requireValue(body.length+chunk.length<=limit,413,'Request too large.');
         // Preserve multi-byte text across stream chunks.
         body+=String.fromCharCode(...chunk);
       }
@@ -351,6 +353,7 @@ export async function handleCrew(request,env,ctx) {
         try { return reply(await promoterApplications(env,data.cursor)); }
         catch { return reply({error:'Could not load promoter applications. Try again.'},502); }
       }
+      if(action==='missions')return reply(await adminMissions(db,'admin:'+key.slice(0,12),data));
       if (action==='remove-promoter') {
         requireValue(request.method==='POST',405,'Use POST.');
         const email=normalEmail(data.email);
@@ -518,6 +521,7 @@ export async function handleCrew(request,env,ctx) {
     const session=await db.prepare('SELECT user FROM crew_sessions WHERE token=? AND expires>unixepoch()').bind(sessionKey).first();
     requireValue(session,401,'Sign in again.');
     const email=session.user;
+    if(path==='missions')return reply(await promoterMissions(db,email,data));
     if(path==='logout') {
       await db.prepare('DELETE FROM crew_sessions WHERE token=?').bind(sessionKey).run();
       return reply({},200,{'Set-Cookie':cookie('',0)});
@@ -570,6 +574,7 @@ export async function handleCrew(request,env,ctx) {
     }
     return reply({error:'Unknown request.'},404);
   } catch(error) {
+    if(error.engagementStatus)return reply({error:error.message},error.engagementStatus);
     if(error instanceof RequestError) return reply({error:error.message},error.status);
     if(request.url.includes('/api/crew/finance/')) return reply({error:'Finances are unavailable right now. Please try again.'},503);
     return reply({error:'Promoter service unavailable. Please contact the event team.'},503);

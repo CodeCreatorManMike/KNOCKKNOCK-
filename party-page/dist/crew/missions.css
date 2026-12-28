@@ -1,0 +1,49 @@
+.engagement{color:#211b19;min-width:0;overflow-wrap:anywhere;margin-block:2rem}
+.engagement h2,.engagement h3,.engagement h4{font-family:Georgia,serif;line-height:1.12}
+.engagement h2,.engagement h3{text-transform:uppercase}
+.engagement h3{font-size:1.45rem;margin:1.4rem 0 .6rem}
+.engagement h4{font-size:1.25rem;margin:1rem 0}
+.engagement p{margin:.6rem 0;line-height:1.48}
+.engagement .mission-row{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center}
+.engagement .mission-row>*{min-width:0;max-width:100%}
+.engagement label{display:grid;gap:.4rem;margin:.65rem 0;min-width:0}
+.engagement input:not([type=checkbox]),.engagement select,.engagement textarea{width:100%;max-width:100%;min-width:0;border:2px solid;border-radius:8px;background:white;color:#211b19;padding:.65rem;font:inherit;min-height:44px}
+.engagement input[type=checkbox]{width:26px;height:26px;accent-color:#ad1622;cursor:pointer}
+.engagement button,.engagement summary,.engagement a{cursor:pointer;min-height:44px;font:inherit;font-weight:700}
+.engagement button{background:#fff9eb;color:#211b19;border:2px solid #211b19;border-radius:9px;padding:.6rem .85rem;margin:.25rem 0;max-width:100%}
+.engagement button:disabled{opacity:.55;cursor:default}
+.engagement button[aria-pressed=true],.engagement .primary{background:#211b19;color:white}
+.engagement a{display:inline-flex;align-items:center;margin:.25rem .5rem;color:#86101f;text-decoration:underline}
+.engagement summary{padding:.8rem 0}
+.engagement details,.engagement article,.engagement fieldset,.engagement aside,.engagement .night-card{min-width:0;padding:.9rem;border:2px solid #211b19;border-radius:14px;margin:.8rem 0;background:#fff9eb}
+.engagement .complete{background:#e4efdb}
+.engagement .mission-list,.engagement .academy{box-shadow:4px 4px #211b19}
+.engagement .mission-list{background:#ffefb9}
+.engagement .academy{padding:0;overflow:hidden}
+.engagement .academy>summary{display:flex;align-items:center;flex-wrap:wrap;gap:1rem;padding:1rem;background:#f8c9d6;list-style:none}
+.engagement .academy>summary::-webkit-details-marker{display:none}
+.engagement .academy>summary span{flex:1 1 180px}
+.engagement .academy>summary strong{display:block;font:900 1.5rem Georgia,serif;text-transform:uppercase}
+.engagement .academy>summary b{background:#211b19;color:white;padding:.65rem;border-radius:8px}
+.engagement small{display:block;line-height:1.6}
+.engagement .academy-body{padding:1rem;border-top:2px solid}
+.engagement .academy-body:before{content:"";display:block;height:14px;margin:-1rem -1rem 1rem;background:repeating-conic-gradient(#211b19 0% 25%,#fff9eb 0% 50%) 0 0/28px 28px}
+.engagement .speech{border-radius:18px 18px 18px 3px;background:#e2f0f5}
+.engagement .speech[open]{background:white}
+.engagement .speech small{color:#97111e;text-transform:uppercase}
+.engagement aside,.engagement .night-card{background:#ffefb9}
+.engagement .night-card strong{font:900 1.6rem Georgia,serif;color:#a81622}
+.engagement dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:.5rem}
+.engagement dt{font-weight:700}
+.engagement dd{margin:0}
+.engagement progress{display:block;accent-color:#ba1325;width:100%;height:20px;margin:1rem 0}
+.engagement img{max-width:100%;height:auto}
+.engagement fieldset button{display:block;width:100%;text-align:left;margin:.5rem 0}
+.engagement form{min-width:0;margin-block:1rem}
+.engagement [role=status]:empty{display:none}
+.engagement [role=status]{font-weight:bold;color:#8e1220}
+.engagement .pop{position:sticky;top:1rem;z-index:2;background:#fff9eb;padding:.75rem;border:2px solid;border-radius:10px}
+.engagement .badge-state{display:inline-block;margin:.25rem}
+@media(prefers-reduced-motion:no-preference){.engagement .pop{animation:mission-pop .25s ease-out}}
+@keyframes mission-pop{from{transform:translateY(5px);opacity:.6}}
+@media(max-width:520px){.engagement .academy>summary img{width:58px}.engagement .mission-row label{width:100%}.engagement .panel{padding:.7rem}.engagement h1{font-size:2.3rem}}

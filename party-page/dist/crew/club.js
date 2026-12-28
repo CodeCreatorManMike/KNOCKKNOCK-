@@ -1,3 +1,4 @@
+import { mountMissions } from './missions.js?v=1';
 import { fillCup } from './cupman.js';
 const $ = id => document.getElementById(id);
 const tierArt = ['/assets/sticker-cup.webp','/assets/sticker-camera.webp','/instagram/runner-ice-cube.jpg','/assets/disco-ball-360.webp'];
@@ -109,6 +110,8 @@ function clearSession() {
   clearInterval(polling);
   polling = null;
   account = null;
+  $('missions').replaceChildren();
+  $('missions').onmissionsrefresh=null;
   for (const kind of ['starter', 'bonus']) {
     $(kind + '-ticket-share').hidden = true;
     $(kind + '-ticket-code').textContent = '';
@@ -296,6 +299,10 @@ for (const kind of ['starter', 'bonus']) {
 function renderAccount(data) {
   const previous = account ? totalSales(account) : undefined;
   const justUnlocked = previous !== undefined && !account.perk?.unlocked && data.perk?.unlocked;
+  if(account?.email!==data.email)mountMissions($('missions'),api);
+  else if(data.events.some(e=>!account.events.some(old=>old.id===e.id&&old.fixr_sold===e.fixr_sold&&old.url===e.url))) {
+    $('missions').onmissionsrefresh?.();
+  }
   account = data;
   $('entry').hidden = true; $('dashboard').hidden = false;
   $('logout').hidden = false;

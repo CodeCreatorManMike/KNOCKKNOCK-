@@ -1,3 +1,4 @@
+import { missionControl } from './mission-control.js?v=1';
 import {readFixrReport,readCorrections} from './fixr-report.js?v=sales-1';
 const $=id=>document.getElementById(id), view=$('view');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -275,5 +276,5 @@ if(page==='connections'){
   window.addEventListener('online',refresh);
   window.addEventListener('offline',()=>{$('message').textContent='Offline. Results below are stale.';});
 }
-async function start(){try{await api('session');$('login').hidden=true;$('workspace').hidden=false;$('logout').hidden=false;document.querySelector(`[data-page="${['connections','promoters','payouts','assets','djs','fans','venues'].includes(page)?page:'promoters'}"]`).classList.add('active');await ({connections,promoters,payouts,assets:assetPage,djs:djPage,fans:fansPage,venues:venuePage}[page]||promoters)();}catch(err){if(!$('workspace').hidden){view.innerHTML='<section class="panel"><h2>Could not load this section</h2><p></p></section>';view.querySelector('p').textContent=err.message;}else $('message').textContent='';}}
+async function start(){try{await api('session');$('login').hidden=true;$('workspace').hidden=false;$('logout').hidden=false;document.querySelector(`[data-page="${['missions','connections','promoters','payouts','assets','djs','fans','venues'].includes(page)?page:'promoters'}"]`).classList.add('active');await ({missions:()=>missionControl(view,api),connections,promoters,payouts,assets:assetPage,djs:djPage,fans:fansPage,venues:venuePage}[page]||promoters)();}catch(err){if(!$('workspace').hidden){view.innerHTML='<section class="panel"><h2>Could not load this section</h2><p></p></section>';view.querySelector('p').textContent=err.message;}else $('message').textContent='';}}
 form('login',async d=>{await api('login',d);$('login').reset();await start();});$('logout').onclick=async()=>{try{await api('logout');$('workspace').hidden=true;$('login').hidden=false;$('logout').hidden=true;view.replaceChildren();}catch(e){$('message').textContent=e.message;}};start();

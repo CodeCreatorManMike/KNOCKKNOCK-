@@ -88,7 +88,7 @@ export async function teamMailer(env) {
 
 export const promoterEmailEnabled = env => Boolean(env.RESEND_API_KEY || !env.TEAM_EMAIL);
 
-async function sendPromoterEmail(env,email,subject,text,html) {
+export async function sendPromoterEmail(env,email,subject,text,html) {
   if (env.RESEND_API_KEY) {
     const response = await fetch('https://api.resend.com/emails',{
       method:'POST',signal:AbortSignal.timeout(10000),

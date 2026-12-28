@@ -5,8 +5,8 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#fffbee"><title>Promoter club · Knock Knock</title>
 <link rel="icon" href="/assets/star-icon.png"><link rel="stylesheet" href="/crew/club.css?v=countdown-1">
-<script src="/crew/club.js?v=stories-1" type="module"></script>
-</head>
+<script src="/crew/club.js?v=missions-1" type="module"></script>
+<link rel="stylesheet" href="/crew/missions.css?v=1"></head>
 <body>
 <header><div class="mast"><div class="wordmark">KNOCK KNOCK <b>✦</b></div><span class="club-label">Promoter club</span><button id="logout" class="plain" hidden>Sign out</button></div></header>
 <main>
@@ -46,7 +46,7 @@
       <div class="pot-art" aria-hidden="true"><span class="burst b1">✦</span><span class="burst b2">✧</span><div class="disc"></div><canvas id="cupman" width="640" height="640"></canvas></div>
       <div class="meter-area"><div class="meter" role="progressbar" aria-label="Ticket goal" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><i></i></div><div class="range"><span>0</span><span id="meter-goal">10 tickets</span></div></div>
       <div class="score-foot"><button class="plain" id="sound" aria-pressed="false">Sound off</button></div></section>
-    <div class="side"><section class="balance card"><span class="label">Your current tier</span><h2 id="tier-name"></h2><p id="tier-settled"></p></section><section class="linkcard card"><h2>Your FIXR link</h2><a class="primary fixr-rep-link" href="https://reps.fixr.co/events" target="_blank" rel="noopener noreferrer">Open FIXR Rep Portal <span aria-hidden="true">↗</span></a><p><strong>Get your personal link in FIXR.</strong> Sign in, open Night Shift and copy your personal share link. Share that link with buyers so FIXR credits the sales to you.</p></section></div>
+    <div class="side"><section class="balance card"><span class="label">Your current tier</span><h2 id="tier-name"></h2><p id="tier-settled"></p></section><section id="fixr-setup" class="linkcard card"><h2>Your FIXR link</h2><a class="primary fixr-rep-link" href="https://reps.fixr.co/events" target="_blank" rel="noopener noreferrer">Open FIXR Rep Portal <span aria-hidden="true">↗</span></a><p><strong>Get your personal link in FIXR.</strong> Sign in, open Night Shift and copy your personal share link. Share that link with buyers so FIXR credits the sales to you.</p></section></div>
   </div>
   <p id="feedback" class="message" role="status"></p>
   <section class="rewards" aria-labelledby="reward-tiers-title">
@@ -92,6 +92,7 @@
       </article>
     </div>
     </section>
+  <section id="missions" class="payments engagement"></section>
   <section class="payments" aria-labelledby="scheme-title"><div class="section-head"><h2 id="scheme-title">Event campaign kits</h2></div>
     <div class="kit-folders">
     <details class="announcement-folder" name="campaign-kit"><summary><span class="folder-art" aria-hidden="true">✦</span><span>Announcements</span></summary>

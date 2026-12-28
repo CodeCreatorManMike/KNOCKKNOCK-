@@ -570,3 +570,164 @@ test('a new promoter receives one starter reservation and one provisioning job',
   assert.equal(sqlite.prepare('SELECT count(*) n FROM crew_starter_queue WHERE email=?').get(alice).n,1);
   assert.equal(sqlite.prepare('SELECT count(*) n FROM crew_ticket_perks WHERE email=?').get(alice).n,1);
 });
+
+import {londonTime,period,sendMissionReminders} from './engagement.mjs';
+
+async function missionSetup(t){
+  const app=setup(t);
+  const {sqlite,join,event,call}=app;
+  const migrate=()=>sqlite.exec(readFileSync(new URL('./crew-engagement.sql',import.meta.url),'utf8'));
+  const a=await join(alice);
+  event(alice,'NIGHT_SHIFT',0,0);
+  migrate();
+  migrate();
+  const b=await join(bob);
+  event(bob,'other',0,0);
+  const session=randomBytes(32).toString('hex');
+  sqlite.prepare('INSERT INTO crew_access_sessions VALUES(?,unixepoch()+3600)').run(createHash('sha256').update(session).digest('hex'));
+  const admin={cookie:'__Host-crew-access='+session};
+  const request=(body={},cookie=a)=>call('missions',body,{cookie});
+  const manage=body=>call('access/missions',body,admin);
+  const read=async(body,cookie)=>{
+    const res=await request(body,cookie);
+    assert.ok(res.ok,await res.clone().text());
+    return res.json();
+  };
+  const task=(state,id)=>{const {scope,period,revision}=state.tasks.find(m=>m.id===id);
+    return {action:'complete',id,scope,period,revision,done:true};};
+  return {...app,a,b,admin,request,read,manage,task};
+}
+test('engagement is private, reversible and independent of sales and commissions',async t=>{
+  const {a,b,read,request,task,call,sqlite}=await missionSetup(t);
+  const start=await read();
+  assert.equal(start.lifetime.score,25);
+  assert.equal(start.tasks.length,11);
+  assert.equal(start.sales.faq[0][1],'Friday, 12 February 2027');
+  assert.ok(start.sales.cards[6].response.includes('https://fixr.co/NIGHT_SHIFT'));
+  assert.equal((await request({event:'other'})).status,403);
+  assert.equal((await call('access/missions',{}, {cookie:a})).status,401);
+  const before=sqlite.prepare('SELECT * FROM crew_balance').all();
+  const action=task(start,'story');
+  const attempts=await Promise.all([request(action),request(action)]);
+  assert.deepEqual(attempts.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await read()).specific.score,50);
+  assert.equal((await read({},b)).lifetime.score,25);
+  assert.equal((await request(task(start,'profile'))).status,403);
+  const undo=task(await read(),'story');
+  assert.equal((await read({...undo,done:false})).lifetime.score,25);
+  assert.equal((await request(action)).status,409);
+  assert.equal((await read(task(await read(),'story'))).lifetime.score,75);
+  const login=await call('login',{email:alice,password});
+  assert.equal((await read({},login.headers.get('set-cookie').split(';')[0])).lifetime.score,75);
+  assert.deepEqual(sqlite.prepare('SELECT * FROM crew_balance').all(),before);
+  sqlite.prepare("UPDATE crew_links SET url='https://organiser.fixr.co/reps/1' WHERE user=?").run(alice);
+  const missing=await read();
+  assert.equal(missing.link,'');
+  assert.equal(missing.sales.cards[6].response,'');
+});
+test('quiz validates each answer, awards once and uses the assigned event playbook',async t=>{
+  const {read,request,manage,b}=await missionSetup(t);
+  const base={event:'NIGHT_SHIFT'};
+  const quiz={...base,action:'answer',question:0,answer:1};
+  assert.equal((await request(quiz)).status,400);
+  for(const step of [2,3])await read({...base,action:'advance',step});
+  assert.equal((await read({...quiz,answer:0})).feedback.correct,false);
+  for(const [question,answer] of [1,2,0].entries())await read({...quiz,question,answer});
+  assert.equal((await read(quiz)).lifetime.score,75);
+  assert.equal((await read({},b)).training.answers,0);
+  const result=await manage({action:'content',event:'NIGHT_SHIFT',reason:'Update venue',content:{
+    date:'2027-02-12',pitch:'Come to {{venue_name}}',faq:{Venue:'The Baron'},cards:[]}});
+  assert.ok(result.ok);
+  assert.equal((await read()).sales.pitch,'Come to The Baron');
+  assert.notEqual((await read({},b)).sales.pitch,'Come to The Baron');
+});
+test('evidence is private and reviewed once, with audited reversals',async t=>{
+  const {read,request,manage,task,sqlite}=await missionSetup(t);
+  const proof={...task(await read(),'activate'),url:'https://example.org/proof',notes:'My rep account'};
+  assert.equal((await request({...proof,image:'data:image/png;base64,AA=='})).status,400);
+  assert.equal((await read(proof)).lifetime.pending,50);
+  const pending=(await (await manage({})).json()).history[0];
+  const review={id:pending.id,revision:pending.revision};
+  assert.equal((await request({action:'evidence',...review})).status,400);
+  assert.equal((await (await manage({action:'evidence',...review})).json()).notes,proof.notes);
+  assert.equal((await manage({action:'approve',...review})).status,400);
+  const approval={action:'approve',...review,reason:'Confirmed'};
+  assert.ok((await manage(approval)).ok);
+  assert.equal((await manage(approval)).status,409);
+  assert.equal((await read()).lifetime.score,75);
+  assert.ok((await manage({...approval,action:'reopen',revision:2})).ok);
+  assert.equal((await read()).lifetime.score,25);
+  assert.ok(sqlite.prepare('SELECT count(*) n FROM mission_audit').get().n>=2);
+});
+test('assigned missions, archived history, London recurrence and FIXR revisions',async t=>{
+  const {read,manage,task,sqlite,request,b,call,admin}=await missionSetup(t);
+  const mission={title:'Story challenge',category:'Social Media',xp:17,frequency:'daily',mode:'self',event:'NIGHT_SHIFT',
+    assigned:[alice],status:'published',reason:'Campaign'};
+  assert.ok((await manage({action:'save',...mission})).ok);
+  const id=(await read()).tasks.find(m=>m.title===mission.title).id;
+  assert.ok(!(await read({},b)).tasks.some(m=>m.id===id));
+  const action=task(await read(),id);
+  assert.ok((await request(action)).ok);
+  assert.ok((await manage({action:'save',...mission,id,status:'archived',xp:55})).ok);
+  assert.equal((await read()).specific.score,17);
+  assert.equal((await request(action)).status,403);
+  assert.equal(period('daily',Date.parse('2027-06-01T23:00Z')/1000),'2027-06-02');
+  assert.equal(period('weekly',Date.parse('2027-10-31T23:30Z')/1000),'2027-10-25');
+  assert.throws(()=>londonTime('2027-03-28T01:30'));
+  assert.equal(londonTime('2027-06-01T10:00'),Date.parse('2027-06-01T09:00Z')/1000);
+  sqlite.prepare("UPDATE crew_links SET revision=0 WHERE user=?").run(alice);
+  for(const sold of [1,1,0,2]){
+    const result=await call('access/fixr-report',{rows:[[alice,sold]]},admin);
+    assert.ok(result.ok,await result.clone().text());
+    assert.equal((await read()).specific.score,17+(sold?100:0));
+  }
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM engagement_ledger WHERE reason LIKE 'Generate%'").get().n,3);
+});
+
+test('admin awards are idempotent, event scoped and reversible, with private rankings',async t=>{
+  const {manage,read,sqlite,request}=await missionSetup(t);
+  const award={action:'award',id:'award-1',email:alice,event:'NIGHT_SHIFT',xp:30,reason:'Helped with setup'};
+  assert.ok((await manage(award)).ok);
+  assert.equal((await manage(award)).status,409);
+  const ledger=(await (await manage({email:alice})).json()).ledger;
+  const reverse={action:'reverse',id:ledger[0].id,reason:'Correction'};
+  assert.equal((await read()).specific.score,30);
+  assert.ok((await manage(reverse)).ok);
+  assert.equal((await manage(reverse)).status,409);
+  assert.equal((await read()).specific.score,0);
+  assert.equal((await manage({...award,id:'award-2',event:'other'})).status,400);
+  assert.equal((await read()).leaderboard.length,0);
+  assert.ok((await manage({action:'settings',reason:'Enable event rankings',board:'event',badges:[]})).ok);
+  const board=(await read()).leaderboard;
+  assert.equal(board.length,1);
+  assert.ok(!JSON.stringify(board).includes(alice));
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM mission_audit WHERE action='award'").get().n,1);
+  assert.equal((await request({action:'award',xp:99})).status,400);
+});
+test('scheduled releases, recurring caps and digest deduplication use London time',async t=>{
+  const {read,request,manage,task,env}=await missionSetup(t);
+  const base={title:'Daily share',category:'Social Media',xp:9,frequency:'daily',mode:'self',event:'NIGHT_SHIFT',
+    assigned:[alice],status:'published',reason:'Campaign',cap:1};
+  assert.ok((await manage({...base,action:'save',starts:'2099-01-01T12:00'})).ok);
+  const future=(await read()).tasks.find(m=>m.title===base.title);
+  assert.equal(future.status,'upcoming');
+  assert.equal((await request(task(await read(),future.id))).status,409);
+  assert.ok((await manage({...base,action:'save',id:future.id})).ok);
+  assert.ok((await request(task(await read(),future.id))).ok);
+  assert.equal((await read()).specific.score,9);
+  await read({action:'reminders',value:'daily'});
+  env.RESEND_API_KEY='local-test';
+  const sent=[];
+  t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    sent.push(JSON.parse(opts.body));
+    return Response.json({id:'test'});
+  });
+  const time=Date.parse('2027-06-01T09:00Z');
+  await sendMissionReminders(env,time);
+  await sendMissionReminders(env,time);
+  assert.equal(sent.length,1);
+  assert.deepEqual(sent[0].to,[alice]);
+  await read({action:'reminders',value:'off'});
+  await sendMissionReminders(env,time+86400000);
+  assert.equal(sent.length,1);
+});

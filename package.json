@@ -2,6 +2,7 @@
   "name": "knock-knock-worker",
   "private": true,
   "dependencies": {
-    "postgres": "3.4.11"
+    "postgres": "3.4.11",
+    "qrcode-generator": "^2.0.4"
   }
 }
