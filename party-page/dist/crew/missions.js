@@ -19,8 +19,11 @@ function nightGuide(data){
     <div class="night-facts">
     ${details.filter(k=>facts.get(k)).map(k=>`<div><small>${esc(k)}</small><strong>${esc(facts.get(k))}</strong></div>`).join('')}
     </div>
-    <details><summary>Tickets & entry</summary>
-      ${data.link?`<button data-copy="${esc(data.link)}">Copy my FIXR link</button>`:linkSetup}
+    <div class="night-tickets">
+      ${data.link?`<a class="primary" href="${esc(data.link)}" target="_blank" rel="noopener noreferrer">Tickets & entry ↗</a>`:linkSetup}
+    </div>
+    <details><summary>Ticket info</summary>
+      ${data.link?`<button data-copy="${esc(data.link)}">Copy my FIXR link</button>`:''}
       <p>Check FIXR for today’s prices and availability.</p>
       ${more.map(([key,value])=>`<p><b>${esc(key)}</b> · ${esc(value)}</p>`).join('')}
       ${facts.get('Entry times')?'':'<p>Ask the team about entry times and ID.</p>'}
