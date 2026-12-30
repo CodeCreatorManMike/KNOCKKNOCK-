@@ -242,10 +242,10 @@ function renderTicketPerks(data) {
   const sold = totalSales(data);
   const perk = data.perk || {};
   const unlocked = Boolean(perk.unlocked);
-  $('starter-ticket-label').textContent = perk.starter_active ? 'Ready to share' : 'FIXR setup pending';
+  $('starter-ticket-label').textContent = perk.starter_active ? 'Ready to share' : 'Contact the team';
   $('starter-ticket-status').textContent = perk.starter_active
     ? 'Send your code to anyone. They enter it at FIXR checkout for Night Shift. It covers up to two tickets total.'
-    : 'Your two tickets are reserved. Wait until your code is marked ready before sharing it.';
+    : 'Contact the team to receive your promo code.';
   if(perk.redeemed) {
     $('starter-ticket-label').textContent='Both tickets claimed';
     $('starter-ticket-status').textContent='Your two free tickets have been used. Sell 10 tickets to unlock your extra ticket.';

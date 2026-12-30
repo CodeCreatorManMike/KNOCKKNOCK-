@@ -281,16 +281,19 @@ test('complimentary tickets stay private, unlock once at 10 sales and queue one 
   const sales={email:alice,event:'night-shift',name:'Night Shift',url:'https://fixr.co/event/night-shift',settled:0};
   const profile=async current=>(await call('me',undefined,{cookie:current})).json();
   const pending=(await profile(cookie)).perk;
-  assert.match(pending.starter_code,/^KK-[A-F0-9]{10}$/);
-  assert.equal(pending.starter_active,0);
-  assert.equal(pending.bonus_code,null);
+  assert.equal(pending, null);
+  const reserved=(await (await access('ticket-perk-save',{kind:'starter'})).json()).starter_code;
+  assert.match(reserved,/^KK-[A-F0-9]{10}$/);
+  assert.equal((await profile(cookie)).perk.starter_code,null);
+
+  assert.equal((await profile(cookie)).perk.bonus_code,null);
   assert.equal((await call('me')).status,401);
-  assert.equal((await (await access('ticket-perks',{})).json()).starter_code,pending.starter_code);
+  assert.equal((await (await access('ticket-perks',{})).json()).starter_code,reserved);
   assert.ok((await access('ticket-perk-save',{kind:'starter',active:true})).ok);
   const active=(await profile(cookie)).perk;
-  assert.equal(active.starter_code,pending.starter_code);
+  assert.equal(active.starter_code,reserved);
   assert.equal(active.starter_active,1);
-  assert.notEqual((await profile(other)).perk.starter_code,pending.starter_code);
+  assert.notEqual((await profile(other)).perk?.starter_code,reserved);
   assert.equal((await access('ticket-perk-save',{kind:'bonus',code:'ONE-TICKET',active:true})).status,409);
   assert.ok((await call('admin/sales',{...sales,sold:9,revision:1},{admin:true})).ok);
   assert.equal((await profile(cookie)).perk.unlocked,0);
@@ -565,11 +568,11 @@ test('connections require admin access and distinguish matched sales from missin
   assert.equal(data.boards,false);
 });
 
-test('a new promoter receives one starter reservation and one provisioning job',async t=>{
+test('new promoters receive no automatic starter code or provisioning job',async t=>{
   const {sqlite,join}=setup(t);
   await join(alice);
-  assert.equal(sqlite.prepare('SELECT count(*) n FROM crew_starter_queue WHERE email=?').get(alice).n,1);
-  assert.equal(sqlite.prepare('SELECT count(*) n FROM crew_ticket_perks WHERE email=?').get(alice).n,1);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM crew_starter_queue WHERE email=?').get(alice).n,0);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM crew_ticket_perks WHERE email=?').get(alice).n,0);
 });
 
 import {londonTime,period,syncAutomaticMissions} from './engagement.mjs';

@@ -18,10 +18,6 @@ CREATE TABLE IF NOT EXISTS crew_sale_alerts (
   retry_at INTEGER NOT NULL DEFAULT 0,
   UNIQUE(email,event,revision)
 );
-CREATE TRIGGER IF NOT EXISTS crew_perks_new_user AFTER INSERT ON crew_users
-BEGIN
-  INSERT INTO crew_ticket_perks(email,starter_code) VALUES(NEW.email,'KK-'||upper(hex(randomblob(5)))) ON CONFLICT(email) DO NOTHING;
-END;
 CREATE TRIGGER IF NOT EXISTS crew_alert_new_sales AFTER INSERT ON crew_links WHEN NEW.sold>0
 BEGIN
   INSERT INTO crew_ticket_perks(email,starter_code) VALUES(NEW.user,'KK-'||upper(hex(randomblob(5)))) ON CONFLICT(email) DO NOTHING;

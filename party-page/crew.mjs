@@ -398,18 +398,22 @@ export async function handleCrew(request,env,ctx) {
         requireValue(emailOK(email) && await db.prepare(`SELECT email FROM crew_users WHERE email=?
           UNION SELECT email FROM crew_invites WHERE email=?
           UNION SELECT email FROM crew_invite_delivery WHERE email=?`).bind(email,email,email).first(),404,'Promoter record not found.');
-        await db.prepare("INSERT OR IGNORE INTO crew_ticket_perks(email,starter_code) VALUES(?,'KK-'||upper(hex(randomblob(5))))").bind(email).run();
         const perk=()=>db.prepare('SELECT starter_code,starter_active,bonus_code,bonus_active,unlocked FROM crew_ticket_perks WHERE email=?').bind(email).first();
         if (action==='ticket-perks') {
           const {results:links}=await db.prepare('SELECT event,url,sold,settled,revision FROM crew_links WHERE user=? ORDER BY event').bind(email).all();
           return reply({...await perk(),links});
         }
         if (data.kind==='starter') {
+          if(data.active===undefined){
+            await db.prepare("INSERT OR IGNORE INTO crew_ticket_perks(email,starter_code) VALUES(?,'KK-'||upper(hex(randomblob(5))))").bind(email).run();
+            return reply(await perk());
+          }
+          requireValue(await perk(),409,'Reserve a code first.');
           await db.prepare('UPDATE crew_ticket_perks SET starter_active=? WHERE email=?').bind(data.active === true ? 1 : 0,email).run();
         } else {
           const code=typeof data.code==='string' ? data.code.trim().toUpperCase() : '';
           requireValue(data.kind==='bonus' && /^[A-Z0-9-]{3,32}$/.test(code),400,'Enter the FIXR code for the extra ticket.');
-          requireValue((await perk()).unlocked,409,'The promoter must reach 10 sales first.');
+          requireValue((await perk())?.unlocked,409,'The promoter must reach 10 sales first.');
           const conflict=await db.prepare('SELECT 1 FROM crew_ticket_perks WHERE starter_code=? OR (bonus_code=? AND email<>?)').bind(code,code,email).first();
           requireValue(!conflict,409,'This code is already assigned.');
           await db.prepare('UPDATE crew_ticket_perks SET bonus_code=?,bonus_active=? WHERE email=?').bind(code,data.active === true ? 1 : 0,email).run();
@@ -545,7 +549,7 @@ export async function handleCrew(request,env,ctx) {
         db.prepare('SELECT tickets AS count, name,bonus AS cash FROM crew_milestones ORDER BY tickets')
       ]);
       const assets=await db.prepare('SELECT event,event_name,title,kind,content FROM ops_assets WHERE visible=1 ORDER BY event_name,title').all();
-      const perk=await db.prepare(`SELECT starter_code, starter_active,
+      const perk=await db.prepare(`SELECT CASE WHEN starter_active=1 THEN starter_code END AS starter_code, starter_active,
         EXISTS(SELECT 1 FROM crew_redeemed_starters WHERE code=starter_code) AS redeemed,
         CASE WHEN bonus_active=1 AND unlocked=1 THEN bonus_code END AS bonus_code, unlocked
         FROM crew_ticket_perks WHERE email=?`).bind(email).first();
