@@ -404,12 +404,10 @@ export async function handleCrew(request,env,ctx) {
           return reply({...await perk(),links});
         }
         if (data.kind==='starter') {
-          if(data.active===undefined){
-            await db.prepare("INSERT OR IGNORE INTO crew_ticket_perks(email,starter_code) VALUES(?,'KK-'||upper(hex(randomblob(5))))").bind(email).run();
-            return reply(await perk());
-          }
-          requireValue(await perk(),409,'Reserve a code first.');
-          await db.prepare('UPDATE crew_ticket_perks SET starter_active=? WHERE email=?').bind(data.active === true ? 1 : 0,email).run();
+          await db.prepare(`INSERT INTO crew_ticket_perks(email,starter_code,starter_active)
+            VALUES(?,'KK-'||upper(hex(randomblob(5))),1)
+            ON CONFLICT(email) DO UPDATE SET starter_active=1
+            WHERE NOT EXISTS (SELECT 1 FROM crew_redeemed_starters WHERE code=starter_code)`).bind(email).run();
         } else {
           const code=typeof data.code==='string' ? data.code.trim().toUpperCase() : '';
           requireValue(data.kind==='bonus' && /^[A-Z0-9-]{3,32}$/.test(code),400,'Enter the FIXR code for the extra ticket.');

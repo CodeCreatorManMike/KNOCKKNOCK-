@@ -284,12 +284,12 @@ test('complimentary tickets stay private, unlock once at 10 sales and queue one 
   assert.equal(pending, null);
   const reserved=(await (await access('ticket-perk-save',{kind:'starter'})).json()).starter_code;
   assert.match(reserved,/^KK-[A-F0-9]{10}$/);
-  assert.equal((await profile(cookie)).perk.starter_code,null);
+  assert.equal((await profile(cookie)).perk.starter_code,reserved);
 
   assert.equal((await profile(cookie)).perk.bonus_code,null);
   assert.equal((await call('me')).status,401);
   assert.equal((await (await access('ticket-perks',{})).json()).starter_code,reserved);
-  assert.ok((await access('ticket-perk-save',{kind:'starter',active:true})).ok);
+  assert.ok((await access('ticket-perk-save',{kind:'starter'})).ok);
   const active=(await profile(cookie)).perk;
   assert.equal(active.starter_code,reserved);
   assert.equal(active.starter_active,1);
